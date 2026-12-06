@@ -6,7 +6,8 @@ The owner's edit form for a claim.
 	import { _ } from 'svelte-i18n';
 	import { getLocalTimeZone, parseDate, today } from '@internationalized/date';
 	import { SvelteSet } from 'svelte/reactivity';
-	import type { Expense, Invoice } from '#lib/api/types.ts';
+	import type { Expense, Invoice, PartCreateUpdate } from '#lib/api/types.ts';
+	import { toDecimal } from 'dinero.js';
 	import ReceiptLayout from '#lib/components/ReceiptLayout.svelte';
 	import TextField from '#lib/components/TextField.svelte';
 	import DateField from '#lib/components/DateField.svelte';
@@ -31,7 +32,14 @@ The owner's edit form for a claim.
 
 	let { kind, claim }: { kind: 'expense' | 'invoice'; claim: Expense | Invoice } = $props();
 
-	const partsLocked = $derived(claim.parts.some((p) => p.attested_by != null));
+	const partsAttested = $derived(claim.parts.some((p) => p.attested_by != null));
+
+	const partKey = (part: PartCreateUpdate) =>
+		[part.cost_centre, part.secondary_cost_centre, part.budget_line, toDecimal(part.amount)].join(
+			'\u0000'
+		);
+	const partsChanged = () =>
+		formData.parts.map(partKey).join('\n') !== editableParts(claim.parts).map(partKey).join('\n');
 
 	const day = (date: string | null) => (date ? parseDate(date) : undefined);
 
@@ -50,7 +58,10 @@ The owner's edit form for a claim.
 
 	const submit = submitter(async () => {
 		if (!form.validate()) return;
-		const payload = (kind === 'invoice' ? invoicePayload : expensePayload)(formData, !partsLocked);
+		const payload = (kind === 'invoice' ? invoicePayload : expensePayload)(
+			formData,
+			!partsAttested || partsChanged()
+		);
 		await api[`${kind}s`].update(claim.id, payload);
 		success($_(`${kind}_updated`));
 		return `/${claim.owner.username}/${kind}s/${claim.id}`;
