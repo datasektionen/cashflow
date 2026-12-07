@@ -15,7 +15,7 @@
 </script>
 
 <div class="flex flex-wrap items-center gap-1.5">
-	<CopyableValue display={claimIdLabel(claim, $_)} value={claim.id} />
+	<CopyableValue display={claimIdLabel(claim, $_)} value={claimIdLabel(claim, $_)} />
 	{#if linkOwner}
 		<UserLink user={claim.owner} class={chip} />
 	{:else}
