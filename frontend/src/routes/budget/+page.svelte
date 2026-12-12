@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { ChevronLeft, ChevronRight, Search, TriangleAlert } from '@lucide/svelte';
-	import { afterNavigate, goto, replaceState } from '$app/navigation';
-	import { navigating, page } from '$app/state';
+	import { Search, TriangleAlert } from '@lucide/svelte';
+	import { afterNavigate, replaceState } from '$app/navigation';
+	import { page } from '$app/state';
 	import type { CostCentreType } from '#lib/api/types.ts';
-	import { Button, Card, Combobox, Switch } from '#lib/components/ui/index.ts';
+	import { Card, Combobox, Switch } from '#lib/components/ui/index.ts';
 	import { formatKronor, formatWholeAmount } from '#lib/money.ts';
 	import { rankOptions } from '#lib/search.ts';
 	import CostCentreDetail from './CostCentreDetail.svelte';
@@ -12,10 +12,6 @@
 
 	let { data } = $props();
 
-	// Dims the page while another year loads
-	const loading = $derived(navigating.to?.route.id === page.route.id);
-
-	const thisYear = new Date().getFullYear();
 	const groups: { key: string; types: CostCentreType[] }[] = [
 		{ key: 'committee', types: ['committee'] },
 		{ key: 'partition', types: ['partition'] },
@@ -37,11 +33,8 @@
 		return url;
 	}
 
-	// Only the year needs new data; other changes just update the URL
 	const setParams = (change: Record<string, string | null>) =>
 		replaceState(urlWith(change), page.state);
-	const setYear = (year: number) =>
-		goto(urlWith({ year: year >= thisYear ? null : String(year) }), { reset: false });
 
 	function select(id: number) {
 		selectedId = id;
@@ -118,26 +111,6 @@
 		/>
 		{$_('budget.exceeded_filter_help')}
 	</label>
-	<div class="-mr-2 flex items-center">
-		<Button
-			variant="ghost"
-			size="icon-sm"
-			aria-label={$_('previous')}
-			onclick={() => setYear(data.year - 1)}
-		>
-			<ChevronLeft />
-		</Button>
-		<span class="w-14 text-center text-lg font-bold tabular-nums">{data.year}</span>
-		<Button
-			variant="ghost"
-			size="icon-sm"
-			aria-label={$_('next')}
-			disabled={data.year >= thisYear}
-			onclick={() => setYear(data.year + 1)}
-		>
-			<ChevronRight />
-		</Button>
-	</div>
 </header>
 
 <div class="flex flex-col gap-6">
@@ -145,10 +118,7 @@
 		<p class="text-sm text-danger-text">{$_('budget.load_error')}</p>
 	{:else}
 		<div
-			class={[
-				'grid gap-6 transition-opacity lg:h-[calc(100dvh-12rem)] lg:min-h-[28rem] lg:grid-cols-[20rem_minmax(0,1fr)]',
-				loading && 'opacity-60'
-			]}
+			class="grid gap-6 lg:h-[calc(100dvh-12rem)] lg:min-h-[28rem] lg:grid-cols-[20rem_minmax(0,1fr)]"
 		>
 			<Combobox
 				items={list}
@@ -241,7 +211,7 @@
 
 			{#if selected}
 				<div class="min-w-0 lg:min-h-0">
-					<CostCentreDetail costCentre={selected} year={data.year} {blownOnly} user={data.user} />
+					<CostCentreDetail costCentre={selected} {blownOnly} user={data.user} />
 				</div>
 			{/if}
 		</div>

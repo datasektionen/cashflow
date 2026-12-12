@@ -121,10 +121,6 @@ class CostCentreSerializer(serializers.Serializer):
     )
 
 
-class BudgetYearQuerySerializer(serializers.Serializer):
-    year = IntegerField(required=False, min_value=2000, max_value=2100)
-
-
 class CostCentreSummarySerializer(serializers.Serializer):
     id = IntegerField(read_only=True)
     name = CharField(read_only=True)

@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from cashflow.gordian import GBudgetLine, GCostCenter, GSecondaryCostCenter
@@ -10,6 +11,7 @@ from core.models import Claim, ClaimPart
 from expenses.models import ExpenseData
 
 URL = "/api/cost-centres/summary/"
+THIS_YEAR = timezone.localdate().year
 
 
 def cost_centre(id, name, type="committee"):
@@ -34,7 +36,7 @@ def line(id, scc_id, name, expense, income=0):
     )
 
 
-def claim_part(profile, cc, scc, bl, amount, on=date(2026, 3, 1)):
+def claim_part(profile, cc, scc, bl, amount, on=date(THIS_YEAR, 1, 1)):
     data = ExpenseData.objects.create(expense_date=on)
     claim = Claim.objects.create(owner=profile, description="x", expense_data=data)
     return ClaimPart.objects.create(
@@ -74,9 +76,9 @@ def test_sums_budgets_and_claimed_amounts_per_cost_centre(api_client, user, gord
     profile = ProfileFactory(user=user)
     claim_part(profile, "Ada", "Allmänt", "Mat", "1200")
     claim_part(profile, "ada", "Allmänt", "Pynt", "100")
-    claim_part(profile, "Ada", "Allmänt", "Mat", "50", on=date(2025, 12, 31))
+    claim_part(profile, "Ada", "Allmänt", "Mat", "50", on=date(THIS_YEAR - 1, 12, 31))
 
-    response = api_client.get(URL, {"year": 2026})
+    response = api_client.get(URL)
 
     assert response.status_code == 200
     ada = by_name(response)["Ada"]
@@ -93,18 +95,9 @@ def test_sums_budgets_and_claimed_amounts_per_cost_centre(api_client, user, gord
 def test_counts_claims_on_lines_missing_from_gordian(api_client, user, gordian):
     claim_part(ProfileFactory(user=user), "Dive", "Gammalt", "Borttagen", "75")
 
-    response = api_client.get(URL, {"year": 2026})
+    response = api_client.get(URL)
 
     assert Decimal(by_name(response)["Dive"]["amount_uploaded"]) == Decimal("75")
-
-
-def test_rejects_invalid_year(api_client, gordian):
-    assert api_client.get(URL, {"year": "abc"}).status_code == 400
-
-
-def test_detail_rejects_invalid_year(api_client, gordian):
-    response = api_client.get("/api/cost-centres/1/", {"year": "2.5"})
-    assert response.status_code == 400
 
 
 def test_requires_authentication(db, gordian):

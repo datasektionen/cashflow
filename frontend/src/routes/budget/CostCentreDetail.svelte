@@ -11,13 +11,11 @@
 
 	let {
 		costCentre,
-		year,
 		blownOnly,
 		user
-	}: { costCentre: CostCentreSummary; year: number; blownOnly: boolean; user: User | null } =
-		$props();
+	}: { costCentre: CostCentreSummary; blownOnly: boolean; user: User | null } = $props();
 
-	const detail = latest(() => api.budget.retrieveCostCentre(costCentre.id, year));
+	const detail = latest(() => api.budget.retrieveCostCentre(costCentre.id));
 
 	let tableScroll = $state<HTMLElement | null>(null);
 	$effect(() => {
