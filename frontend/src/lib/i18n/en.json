@@ -432,6 +432,7 @@
 		"spent": "Spent",
 		"income": "Income",
 		"exceeded": "Exceeded",
+		"not_in_budget": "Not in budget",
 		"search": "Search cost centres",
 		"types": {
 			"committee": "Committees",

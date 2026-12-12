@@ -430,6 +430,7 @@
 		"spent": "Spenderat",
 		"income": "Intäkt",
 		"exceeded": "Överskriden",
+		"not_in_budget": "Ej i budgeten",
 		"search": "Sök kostnadsställen",
 		"types": {
 			"committee": "Nämnder",

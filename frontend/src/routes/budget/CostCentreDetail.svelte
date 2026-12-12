@@ -89,6 +89,8 @@
 				<Badge variant="danger"><TriangleAlert />{$_('budget.exceeded')}</Badge>
 			{:else if incomeOf(bl) > 0}
 				<Badge variant="success">{$_('budget.income')}</Badge>
+			{:else if !bl.active}
+				<Badge variant="warning">{$_('budget.not_in_budget')}</Badge>
 			{/if}
 		</span>
 		{#if bl.comment}
@@ -156,12 +158,12 @@
 					</li>
 				{/each}
 			{/if}
-			{#each groups ?? [] as { scc, total, lines } (scc.id)}
+			{#each groups ?? [] as { scc, total, lines } (scc.id ?? scc.name)}
 				<li class="flex items-baseline justify-between gap-3 bg-muted px-5 py-2.5 font-bold">
 					<span class="min-w-0 wrap-break-word">{scc.name}</span>
 					<span class="text-sm tabular-nums">{@render amount(total.rest, true)}</span>
 				</li>
-				{#each lines as bl (bl.id)}
+				{#each lines as bl (bl.id ?? bl.name)}
 					{@const budget = budgetOf(bl)}
 					{@const used = num(bl.amount_uploaded)}
 					<li class="flex flex-col gap-2.5 px-5 py-3 text-sm">
@@ -230,7 +232,7 @@
 							</Table.Row>
 						{/each}
 					{/if}
-					{#each groups ?? [] as { scc, total, lines } (scc.id)}
+					{#each groups ?? [] as { scc, total, lines } (scc.id ?? scc.name)}
 						<Table.Row class="bg-muted font-bold">
 							<Table.Cell class="h-11 pl-5">{scc.name}</Table.Cell>
 							<Table.Cell align="right">{@render amount(total.budget)}</Table.Cell>
@@ -239,7 +241,7 @@
 								{@render amount(total.rest, true)}
 							</Table.Cell>
 						</Table.Row>
-						{#each lines as bl (bl.id)}
+						{#each lines as bl (bl.id ?? bl.name)}
 							{@const budget = budgetOf(bl)}
 							{@const used = num(bl.amount_uploaded)}
 							<Table.Row class="align-top hover:bg-muted/40">

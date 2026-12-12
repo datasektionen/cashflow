@@ -54,16 +54,22 @@ def gordian(mocker):
         "budget.api.views.list_cost_centres_from_gordian",
         return_value=[cost_centre(1, "Ada"), cost_centre(2, "Dive", "project")],
     )
+    secondaries = [secondary(10, 1, "Allmänt"), secondary(20, 2, "Fest")]
+    lines = [
+        line(100, 10, "Mat", -1000, income=200),
+        line(101, 10, "Pynt", -500),
+        line(200, 20, "Hyra", -3000, income=4000),
+    ]
     mocker.patch(
         "budget.api.views.list_secondary_cost_centres_from_gordian",
-        return_value=[secondary(10, 1, "Allmänt"), secondary(20, 2, "Fest")],
+        side_effect=lambda cost_center=None: [
+            scc for scc in secondaries if cost_center in (None, scc.cc_id)
+        ],
     )
     mocker.patch(
         "budget.api.views.list_budget_lines_from_gordian",
-        return_value=[
-            line(100, 10, "Mat", -1000, income=200),
-            line(101, 10, "Pynt", -500),
-            line(200, 20, "Hyra", -3000, income=4000),
+        side_effect=lambda secondary_cost_center=None: [
+            bl for bl in lines if secondary_cost_center in (None, bl.scc_id)
         ],
     )
 
@@ -98,6 +104,21 @@ def test_counts_claims_on_lines_missing_from_gordian(api_client, user, gordian):
     response = api_client.get(URL)
 
     assert Decimal(by_name(response)["Dive"]["amount_uploaded"]) == Decimal("75")
+
+
+def test_detail_lists_claimed_lines_missing_from_gordian(api_client, user, gordian):
+    profile = ProfileFactory(user=user)
+    claim_part(profile, "Dive", "fest", "Gammal hyra", "50")
+    claim_part(profile, "Dive", "Gammalt", "Borttagen", "75")
+
+    response = api_client.get("/api/cost-centres/2/")
+
+    sccs = {scc["name"]: scc for scc in response.data["secondary_cost_centres"]}
+    assert sccs.keys() == {"Fest", "Gammalt"}
+    [missing] = [bl for bl in sccs["Fest"]["budget_lines"] if not bl["active"]]
+    assert missing["name"] == "Gammal hyra"
+    assert Decimal(missing["amount_uploaded"]) == Decimal("50")
+    assert sccs["Gammalt"]["active"] is False
 
 
 def test_requires_authentication(db, gordian):
