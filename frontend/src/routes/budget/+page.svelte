@@ -21,7 +21,9 @@
 
 	let query = $state('');
 	let blownOnly = $state(page.url.searchParams.get('contains_blown') === 'true');
-	let selectedId = $state(Number(page.url.searchParams.get('cc')) || null);
+	// GOrdian's ids start at 0
+	const ccParam = page.url.searchParams.get('cc');
+	let selectedId = $state(ccParam === null ? null : Number(ccParam));
 
 	function urlWith(change: Record<string, string | null>) {
 		const url = new URL(location.href);
