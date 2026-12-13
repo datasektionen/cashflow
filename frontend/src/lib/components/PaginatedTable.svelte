@@ -17,7 +17,7 @@ A table for a paginated response, with page, page size and sorting kept in the U
 	import { latest } from '#lib/latest.svelte.ts';
 	import { Button, Card, Select, Skeleton, Table } from '#lib/components/ui/index.ts';
 	import { isExtraSmallLayout, isSmallLayout } from '#lib/stores/state.svelte.ts';
-	import { goto } from '$app/navigation';
+	import { goto, preloadData } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { Snippet } from 'svelte';
 
@@ -113,6 +113,14 @@ A table for a paginated response, with page, page size and sorting kept in the U
 		} else if (href && !e.altKey) {
 			goto(href);
 		}
+	}
+
+	// Load a row's page once the pointer rests on it, as links do
+	let preloadTimer: ReturnType<typeof setTimeout> | undefined;
+	function preloadRow(row: T) {
+		clearTimeout(preloadTimer);
+		const href = rowProps?.onClick ? undefined : rowProps?.href?.(row);
+		if (href) preloadTimer = setTimeout(() => preloadData(href), 50);
 	}
 
 	function handleRowAuxClick(e: MouseEvent, row: T) {
@@ -239,6 +247,8 @@ A table for a paginated response, with page, page size and sorting kept in the U
 							handleRowClick(e, row);
 						}}
 						onauxclick={(e) => handleRowAuxClick(e, row)}
+						onpointerenter={() => preloadRow(row)}
+						onpointerleave={() => clearTimeout(preloadTimer)}
 						oncontextmenu={(e) => openContextMenu(e, row)}
 					>
 						{#each columns as column, ci}
