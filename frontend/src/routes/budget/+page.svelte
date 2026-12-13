@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { ChevronLeft, Pin, Search, TriangleAlert } from '@lucide/svelte';
+	import { ChevronLeft, Pin, TriangleAlert } from '@lucide/svelte';
 	import { afterNavigate, goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { CostCentreType } from '#lib/api/types.ts';
@@ -9,6 +9,7 @@
 	import { DEFAULT_PREFERENCES, getPreferences } from '#lib/preferences.svelte.ts';
 	import { rankOptions } from '#lib/search.ts';
 	import CostCentreDetail from './CostCentreDetail.svelte';
+	import SearchField from './SearchField.svelte';
 
 	let { data } = $props();
 
@@ -171,18 +172,11 @@
 	{#if data.summary === null}
 		<p class="text-sm text-danger-text">{$_('budget.load_error')}</p>
 	{:else if !selected}
-		<label
-			class="flex shrink-0 items-center gap-2.5 border border-border bg-card px-4 ring-primary ring-inset focus-within:ring-1 sm:max-w-sm"
-		>
-			<Search class="size-4 shrink-0 text-muted-foreground" />
-			<input
-				type="search"
-				bind:value={query}
-				onkeydown={onOverviewKeydown}
-				placeholder={$_('budget.search')}
-				class="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-			/>
-		</label>
+		<SearchField
+			bind:value={query}
+			onkeydown={onOverviewKeydown}
+			class="border border-border bg-card sm:max-w-sm"
+		/>
 		{#each listGroups as { label, pinned: pinnedGroup, items } (label)}
 			{#if items.length > 0}
 				<section class="flex flex-col gap-2">
@@ -245,18 +239,11 @@
 					ondblclick={() => (prefs.budgetListWidth = DEFAULT_PREFERENCES.budgetListWidth)}
 					class="-right-5"
 				/>
-				<label
-					class="flex shrink-0 items-center gap-2.5 border-b border-border px-4 ring-primary ring-inset focus-within:ring-1"
-				>
-					<Search class="size-4 shrink-0 text-muted-foreground" />
-					<input
-						type="search"
-						bind:value={query}
-						onkeydown={onSearchKeydown}
-						placeholder={$_('budget.search')}
-						class="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-					/>
-				</label>
+				<SearchField
+					bind:value={query}
+					onkeydown={onSearchKeydown}
+					class="border-b border-border"
+				/>
 				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 				<nav
 					bind:this={nav}

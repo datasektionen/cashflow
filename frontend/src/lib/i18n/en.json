@@ -433,6 +433,7 @@
 		"income": "Income",
 		"exceeded": "Exceeded",
 		"not_in_budget": "Not in budget",
+		"clear_search": "Clear search",
 		"search": "Search cost centres",
 		"expenses": "Expenses",
 		"invoices": "Invoices",
