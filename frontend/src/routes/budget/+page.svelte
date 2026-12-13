@@ -5,7 +5,8 @@
 	import { page } from '$app/state';
 	import type { CostCentreType } from '#lib/api/types.ts';
 	import { Card, Combobox, Switch } from '#lib/components/ui/index.ts';
-	import { getPreferences } from '#lib/preferences.svelte.ts';
+	import ResizeHandle from '#lib/components/ResizeHandle.svelte';
+	import { DEFAULT_PREFERENCES, getPreferences } from '#lib/preferences.svelte.ts';
 	import { rankOptions } from '#lib/search.ts';
 	import CostCentreDetail from './CostCentreDetail.svelte';
 
@@ -115,6 +116,14 @@
 		}))
 	]);
 
+	let split = $state<HTMLElement | null>(null);
+	let startWidth = 0;
+	// Follows the pointer from where it grabbed the handle, up to half the page
+	function resize(dx: number) {
+		const max = (split?.clientWidth ?? 0) / 2;
+		prefs.budgetListWidth = Math.round(Math.min(max, Math.max(210, startWidth + dx)));
+	}
+
 	// Keeps the selected cost centre in view, e.g. after a deep link
 	$effect(() => {
 		nav?.querySelector(`[data-cc="${selected?.id}"]`)?.scrollIntoView({ block: 'nearest' });
@@ -144,7 +153,9 @@
 		<p class="text-sm text-danger-text">{$_('budget.load_error')}</p>
 	{:else}
 		<div
-			class="grid gap-6 lg:h-[calc(100dvh-12rem)] lg:min-h-[28rem] lg:grid-cols-[20rem_minmax(0,1fr)]"
+			bind:this={split}
+			style:--list-width="{prefs.budgetListWidth}px"
+			class="grid gap-6 lg:h-[calc(100dvh-12rem)] lg:min-h-[28rem] lg:grid-cols-[var(--list-width)_minmax(0,1fr)]"
 		>
 			<Combobox
 				items={list}
@@ -165,7 +176,13 @@
 					</span>
 				{/snippet}
 			</Combobox>
-			<Card padded={false} class="hidden min-h-0 flex-col lg:flex">
+			<Card padded={false} class="relative hidden min-h-0 flex-col lg:flex">
+				<ResizeHandle
+					onstart={() => (startWidth = prefs.budgetListWidth)}
+					ondrag={resize}
+					ondblclick={() => (prefs.budgetListWidth = DEFAULT_PREFERENCES.budgetListWidth)}
+					class="-right-5"
+				/>
 				<label
 					class="flex shrink-0 items-center gap-2.5 border-b border-border px-4 ring-primary ring-inset focus-within:ring-1"
 				>

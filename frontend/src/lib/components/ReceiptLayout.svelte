@@ -5,6 +5,7 @@
 	import { EmptyState } from '#lib/components/ui/index.ts';
 	import { DEFAULT_PREFERENCES, getPreferences } from '#lib/preferences.svelte.ts';
 	import ReceiptViewer from './ReceiptViewer.svelte';
+	import ResizeHandle from './ResizeHandle.svelte';
 	import type { ViewerFile } from './FileLightbox.svelte';
 
 	// Content with its receipts in a resizable, sticky column on the right; null files hides the column
@@ -26,7 +27,6 @@
 	const percent = $derived(prefs.receiptWidth || DEFAULT_WIDTH);
 
 	let grid: HTMLDivElement;
-	let dragging = $state(false);
 	// Dragged far enough that letting go closes the column
 	let closing = $state(false);
 
@@ -36,26 +36,15 @@
 	}
 
 	// Follows the pointer from where it grabbed the handle; dropping the column nearly shut closes it
-	function resize(e: PointerEvent) {
-		const handle = e.currentTarget as HTMLElement;
-		handle.setPointerCapture(e.pointerId);
-		dragging = true;
-		const start = { x: e.clientX, percent, width: grid.getBoundingClientRect().width };
-		const move = (m: PointerEvent) => {
-			const raw = start.percent + ((start.x - m.clientX) / start.width) * 100;
-			prefs.receiptWidth = Math.min(70, Math.max(20, raw));
-			closing = raw < 12;
-		};
-		handle.addEventListener('pointermove', move);
-		handle.addEventListener(
-			'lostpointercapture',
-			() => {
-				handle.removeEventListener('pointermove', move);
-				if (closing) close();
-				dragging = closing = false;
-			},
-			{ once: true }
-		);
+	let start = { percent: 0, width: 0 };
+	function resize(dx: number) {
+		const raw = start.percent - (dx / start.width) * 100;
+		prefs.receiptWidth = Math.min(70, Math.max(20, raw));
+		closing = raw < 12;
+	}
+	function release() {
+		if (closing) close();
+		closing = false;
 	}
 </script>
 
@@ -79,21 +68,13 @@
 				closing && 'opacity-40'
 			]}
 		>
-			<div
-				role="separator"
-				aria-orientation="vertical"
-				aria-label={$_('resize')}
-				onpointerdown={resize}
+			<ResizeHandle
+				onstart={() => (start = { percent, width: grid.getBoundingClientRect().width })}
+				ondrag={resize}
+				onend={release}
 				ondblclick={() => (prefs.receiptWidth = DEFAULT_WIDTH)}
-				class="group absolute inset-y-0 -left-5 hidden w-4 cursor-col-resize touch-none items-center justify-center lg:flex"
-			>
-				<span
-					class={[
-						'h-12 w-1 transition-colors group-hover:bg-primary',
-						dragging ? 'bg-primary' : 'bg-border'
-					]}
-				></span>
-			</div>
+				class="-left-5"
+			/>
 			{#if files.length > 0}
 				<ReceiptViewer source={files} onclose={close} />
 			{:else}

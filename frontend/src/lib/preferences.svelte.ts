@@ -3,6 +3,8 @@ import { getContext, setContext } from 'svelte';
 export type Preferences = {
 	sidebarSlim: boolean;
 	receiptWidth: number;
+	/** Width of the budget page's cost centre list, in pixels */
+	budgetListWidth: number;
 	/** Names of the cost centres pinned to the top of the budget page */
 	pinnedCostCentres: string[];
 };
@@ -12,6 +14,7 @@ const KEY = Symbol('preferences');
 export const DEFAULT_PREFERENCES: Preferences = {
 	sidebarSlim: false,
 	receiptWidth: 40,
+	budgetListWidth: 320,
 	pinnedCostCentres: []
 };
 
