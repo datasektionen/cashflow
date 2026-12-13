@@ -3,6 +3,7 @@
 	import type { ClaimPart, Profile, User } from '#lib/api/types.ts';
 	import { _ } from 'svelte-i18n';
 	import { api } from '#lib/api/index.ts';
+	import { budget } from '#lib/stores/budget.ts';
 	import { failed, success } from '#lib/stores/alerts.ts';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { Button, Spinner, Table } from '#lib/components/ui/index.ts';
@@ -35,11 +36,11 @@
 	// Exceeded budget lines in the parts' cost centres
 	const blownLines = $derived.by(() => {
 		const names = new Set(parts.map((p) => p.cost_centre));
-		return api.budget
-			.listCostCentres(1, 100, { active: true, contains_blown: true })
-			.then((res) =>
+		return budget
+			.tree()
+			.then((ccs) =>
 				Promise.all(
-					res.data.flatMap((cc) =>
+					ccs.flatMap((cc) =>
 						cc.id != null && names.has(cc.name) ? [api.budget.retrieveCostCentre(cc.id)] : []
 					)
 				)
