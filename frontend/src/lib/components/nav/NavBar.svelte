@@ -40,6 +40,7 @@
 <MoneyRain />
 
 <nav
+	data-sveltekit-preload-code="eager"
 	class="fixed inset-x-0 top-0 z-40 h-16 bg-brand pr-(--scrollbar-width) text-white shadow-md [&_:focus-visible]:outline-white"
 >
 	<div
