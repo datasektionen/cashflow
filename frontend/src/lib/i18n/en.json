@@ -428,6 +428,7 @@
 		"attested": "Attested",
 		"uploaded": "Registered",
 		"exceeded_filter_help": "Only show exceeded budget lines",
+		"show_logos": "Show logos",
 		"budget": "Budget",
 		"spent": "Spent",
 		"income": "Income",

@@ -7,6 +7,8 @@ export type Preferences = {
 	budgetListWidth: number;
 	/** Names of the cost centres pinned to the top of the budget page */
 	pinnedCostCentres: string[];
+	/** Whether the budget page shows the cost centres' logos */
+	budgetLogos: boolean;
 };
 
 const COOKIE = 'preferences';
@@ -15,7 +17,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
 	sidebarSlim: false,
 	receiptWidth: 40,
 	budgetListWidth: 320,
-	pinnedCostCentres: []
+	pinnedCostCentres: [],
+	budgetLogos: false
 };
 
 /** Reads the preferences cookie, ignoring anything malformed. */

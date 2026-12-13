@@ -9,6 +9,7 @@
 	import { DEFAULT_PREFERENCES, getPreferences } from '#lib/preferences.svelte.ts';
 	import { rankOptions } from '#lib/search.ts';
 	import CostCentreDetail from './CostCentreDetail.svelte';
+	import CostCentreLogo from './CostCentreLogo.svelte';
 	import SearchField from './SearchField.svelte';
 
 	let { data } = $props();
@@ -154,18 +155,22 @@
 			{$_('budget.title')}
 		{/if}
 	</h1>
-	<label
-		class="order-last flex w-full cursor-pointer items-center gap-2 text-sm sm:order-none sm:w-auto"
-	>
-		<Switch
-			checked={blownOnly}
-			onCheckedChange={(checked) => {
-				blownOnly = checked;
-				setParams({ contains_blown: checked ? 'true' : null });
-			}}
-		/>
-		{$_('budget.exceeded_filter_help')}
-	</label>
+	<div class="order-last flex w-full flex-wrap gap-x-6 gap-y-3 text-sm sm:order-none sm:w-auto">
+		<label class="flex cursor-pointer items-center gap-2">
+			<Switch bind:checked={prefs.budgetLogos} />
+			{$_('budget.show_logos')}
+		</label>
+		<label class="flex cursor-pointer items-center gap-2">
+			<Switch
+				checked={blownOnly}
+				onCheckedChange={(checked) => {
+					blownOnly = checked;
+					setParams({ contains_blown: checked ? 'true' : null });
+				}}
+			/>
+			{$_('budget.exceeded_filter_help')}
+		</label>
+	</div>
 </header>
 
 <div class="flex flex-col gap-6">
@@ -186,13 +191,16 @@
 						{#if pinnedGroup}<Pin class="size-3" />{/if}
 						{label}
 					</h2>
-					<ul class="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]">
+					<ul class="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
 						{#each items as cc (cc.id)}
 							<li>
 								<a
 									href={hrefFor({ cc: cc.name })}
-									class="flex h-full items-center gap-2 border border-border bg-card px-4 py-3 text-sm font-medium transition-colors hover:border-primary hover:bg-accent hover:text-accent-foreground"
+									class="flex h-full min-h-10 items-center gap-2.5 border border-border bg-card px-3 py-1.5 text-sm font-medium transition-colors hover:border-primary hover:bg-accent hover:text-accent-foreground"
 								>
+									{#if prefs.budgetLogos}
+										<CostCentreLogo costCentre={cc} class="size-6" />
+									{/if}
 									<!-- Swedish names, hyphenated where they break -->
 									<span lang="sv" class="min-w-0 flex-1 wrap-break-word hyphens-auto"
 										>{cc.name}</span
@@ -275,6 +283,9 @@
 												active ? 'bg-accent font-semibold text-accent-foreground' : 'hover:bg-muted'
 											]}
 										>
+											{#if prefs.budgetLogos}
+												<CostCentreLogo costCentre={cc} class="size-5" />
+											{/if}
 											<span class="min-w-0 flex-1 wrap-break-word">{cc.name}</span>
 											{#if cc.blown_lines > 0}
 												<TriangleAlert class="size-3.5 shrink-0 text-danger-text" />
