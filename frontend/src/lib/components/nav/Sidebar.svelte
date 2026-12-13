@@ -59,6 +59,7 @@
 {/if}
 
 <aside
+	data-sveltekit-preload-code="eager"
 	inert={isMediumLayout.current && !open}
 	class={[
 		'fixed top-16 left-0 z-30 flex h-[calc(100dvh-4rem)] w-60 flex-col gap-0.5 overflow-y-auto border-r border-border bg-card px-3 py-5 transition-[translate,width]',
