@@ -13,7 +13,7 @@ const tree = cached(() => api.budget.tree());
 
 export const budget = {
 	tree,
-	/** Like `tree`, but shows why it failed and resolves to none, so budget fields don't keep loading. */
+	/** Like `tree`, but shows an alert and resolves to none on failure. */
 	costCentres: (): Promise<CostCentre[]> =>
 		tree().catch((e) => {
 			failed(e, get(_)('budget.load_error'));

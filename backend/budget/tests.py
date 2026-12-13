@@ -111,7 +111,7 @@ def test_requires_authentication(db, gordian):
     assert APIClient().get(URL).status_code == 403
 
 
-def test_tree_nests_the_budget_and_lists_claimed_cost_centres(api_client, user, gordian):
+def test_tree_nests_the_budget(api_client, user, gordian):
     claim_part(ProfileFactory(user=user), "Gammal", "Allmänt", "Mat", "10")
 
     response = api_client.get("/api/cost-centres/tree/")

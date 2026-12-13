@@ -19,7 +19,7 @@
 
 	let { children, data }: LayoutProps = $props();
 
-	// Budget fields and filters then fill in at once
+	// Load the budget early so budget fields fill in at once
 	onMount(() => {
 		if (data.user) budget.preload();
 	});
