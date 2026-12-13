@@ -9,6 +9,8 @@
 	import { hasAdminAccess } from '#lib/auth.ts';
 	import { Badge, Button, Card, Skeleton, Table } from '#lib/components/ui/index.ts';
 	import { formatKronor, formatWholeAmount } from '#lib/money.ts';
+	import { matches } from '#lib/search.ts';
+	import SearchField from './SearchField.svelte';
 	import UsageBar from './UsageBar.svelte';
 
 	let {
@@ -28,9 +30,11 @@
 	const detail = latest(() => api.budget.retrieveCostCentre(costCentre.id));
 
 	let tableScroll = $state<HTMLElement | null>(null);
+	let query = $state('');
 	$effect(() => {
 		void costCentre.id;
 		tableScroll?.scrollTo({ top: 0 });
+		query = '';
 	});
 	const admin = $derived(hasAdminAccess(user));
 
@@ -172,6 +176,11 @@
 			/>
 		{/key}
 	</div>
+	<SearchField
+		bind:value={query}
+		placeholder={$_('budget.search_lines')}
+		class="border-b border-border"
+	/>
 
 	{#if detail.error}
 		<p class="p-5 text-sm text-danger-text">{$_('budget.load_error')}</p>
@@ -180,7 +189,10 @@
 			?.map((scc) => ({
 				scc,
 				total: totals(scc.budget_lines ?? []),
-				lines: (scc.budget_lines ?? []).filter((bl) => !blownOnly || bl.blown)
+				// A group's name matches all its lines
+				lines: (scc.budget_lines ?? []).filter(
+					(bl) => (!blownOnly || bl.blown) && matches(`${scc.name} ${bl.name}`, query)
+				)
 			}))
 			.filter((g) => g.lines.length > 0)}
 		{@const dimmed = detail.loading && !!detail.value}
@@ -306,5 +318,8 @@
 				</Table.Body>
 			</table>
 		</div>
+		{#if groups?.length === 0}
+			<p class="px-5 py-6 text-center text-sm text-muted-foreground">{$_('no_results')}</p>
+		{/if}
 	{/if}
 </Card>

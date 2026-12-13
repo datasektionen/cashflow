@@ -4,9 +4,15 @@
 
 	let {
 		value = $bindable(''),
+		placeholder = $_('budget.search'),
 		onkeydown,
 		class: className = ''
-	}: { value: string; onkeydown: (e: KeyboardEvent) => void; class?: string } = $props();
+	}: {
+		value: string;
+		placeholder?: string;
+		onkeydown?: (e: KeyboardEvent) => void;
+		class?: string;
+	} = $props();
 
 	let input = $state<HTMLInputElement | null>(null);
 
@@ -25,7 +31,7 @@
 		type="search"
 		bind:value
 		{onkeydown}
-		placeholder={$_('budget.search')}
+		{placeholder}
 		class="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
 	/>
 	{#if value}
