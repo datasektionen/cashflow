@@ -5,10 +5,8 @@
 	import { page } from '$app/state';
 	import type { CostCentreType } from '#lib/api/types.ts';
 	import { Card, Combobox, Switch } from '#lib/components/ui/index.ts';
-	import { formatKronor, formatWholeAmount } from '#lib/money.ts';
 	import { rankOptions } from '#lib/search.ts';
 	import CostCentreDetail from './CostCentreDetail.svelte';
-	import UsageBar from './UsageBar.svelte';
 
 	let { data } = $props();
 
@@ -81,7 +79,9 @@
 		if (e.key === 'Enter') select(best.id);
 	}
 
-	const summary = $derived(data.summary ?? []);
+	const summary = $derived(
+		(data.summary ?? []).toSorted((a, b) => a.name.localeCompare(b.name, 'sv'))
+	);
 	// The selection stays within the exceeded filter so the detail never shows a filtered-out cost centre
 	const shown = $derived(summary.filter((cc) => !blownOnly || cc.blown_lines > 0));
 	const selected = $derived(
@@ -90,6 +90,12 @@
 			shown[0]
 	);
 	const list = $derived(query.trim() ? rankOptions(shown, query, (cc) => cc.name) : shown);
+	const listGroups = $derived(
+		groups.map((group) => ({
+			label: $_(`budget.types.${group.key}`),
+			items: list.filter((cc) => group.types.includes(cc.type))
+		}))
+	);
 
 	// Keeps the selected cost centre in view, e.g. after a deep link
 	$effect(() => {
@@ -160,13 +166,12 @@
 					onkeydown={onListKeydown}
 					class="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2"
 				>
-					{#each groups as group (group.key)}
-						{@const items = list.filter((cc) => group.types.includes(cc.type))}
+					{#each listGroups as { label, items } (label)}
 						{#if items.length > 0}
 							<p
 								class="px-4 pt-3 pb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
 							>
-								{$_(`budget.types.${group.key}`)}
+								{label}
 							</p>
 							<ul>
 								{#each items as cc (cc.id)}
@@ -179,26 +184,14 @@
 											tabindex={cc.id === focusId ? 0 : -1}
 											onclick={() => select(cc.id)}
 											class={[
-												'flex w-full cursor-pointer flex-col gap-1.5 px-4 py-2.5 text-left text-sm transition-colors',
+												'flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm transition-colors',
 												active ? 'bg-accent font-semibold text-accent-foreground' : 'hover:bg-muted'
 											]}
 										>
-											<span class="flex items-center gap-2">
-												<span class="min-w-0 flex-1 wrap-break-word">{cc.name}</span>
-												{#if cc.blown_lines > 0}
-													<TriangleAlert class="size-3.5 shrink-0 text-danger-text" />
-												{/if}
-												<span class="text-xs font-normal text-muted-foreground tabular-nums">
-													{formatWholeAmount(cc.amount_uploaded)} / {formatKronor(cc.expense)}
-												</span>
-											</span>
-											<UsageBar
-												budget={cc.expense}
-												uploaded={Number(cc.amount_uploaded)}
-												attested={Number(cc.amount_attested)}
-												paid={Number(cc.amount_paid)}
-												thin
-											/>
+											<span class="min-w-0 flex-1 wrap-break-word">{cc.name}</span>
+											{#if cc.blown_lines > 0}
+												<TriangleAlert class="size-3.5 shrink-0 text-danger-text" />
+											{/if}
 										</button>
 									</li>
 								{/each}

@@ -6,14 +6,18 @@
 	import type { BudgetLine, CostCentreSummary, User } from '#lib/api/types.ts';
 	import { hasAdminAccess } from '#lib/auth.ts';
 	import { Badge, Card, Skeleton, Table } from '#lib/components/ui/index.ts';
-	import { formatKronor } from '#lib/money.ts';
+	import { formatKronor, formatWholeAmount } from '#lib/money.ts';
 	import UsageBar from './UsageBar.svelte';
 
 	let {
 		costCentre,
 		blownOnly,
 		user
-	}: { costCentre: CostCentreSummary; blownOnly: boolean; user: User | null } = $props();
+	}: {
+		costCentre: CostCentreSummary;
+		blownOnly: boolean;
+		user: User | null;
+	} = $props();
 
 	const detail = latest(() => api.budget.retrieveCostCentre(costCentre.id));
 
@@ -78,12 +82,12 @@
 			{#if admin}
 				<a
 					href={expensesHref(scc, bl.name)}
-					class="min-w-0 font-medium wrap-break-word underline-offset-4 hover:underline"
+					class="min-w-0 wrap-break-word underline-offset-4 hover:underline"
 				>
 					{bl.name}
 				</a>
 			{:else}
-				<span class="min-w-0 font-medium wrap-break-word">{bl.name}</span>
+				<span class="min-w-0 wrap-break-word">{bl.name}</span>
 			{/if}
 			{#if bl.blown}
 				<Badge variant="danger"><TriangleAlert />{$_('budget.exceeded')}</Badge>
@@ -112,15 +116,15 @@
 {/snippet}
 
 <Card padded={false} class="flex min-w-0 flex-col lg:h-full">
-	<div class="flex flex-col gap-4 border-b border-border px-5 py-4">
-		<h2 class="text-lg font-bold tracking-tight wrap-break-word">{costCentre.name}</h2>
-		<dl class="grid grid-cols-3 gap-4">
+	<div class="flex flex-col gap-3 border-b border-border px-5 py-4">
+		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+			<h2 class="text-lg font-bold tracking-tight wrap-break-word">{costCentre.name}</h2>
+		</div>
+		<dl class="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
 			{#each stats as stat (stat.label)}
-				<div class="flex flex-col gap-0.5">
-					<dt class="text-xs text-muted-foreground">{stat.label}</dt>
-					<dd
-						class={['text-lg font-bold tabular-nums sm:text-xl', stat.rest && restTone(stat.value)]}
-					>
+				<div class="flex items-baseline gap-1.5">
+					<dt class="text-muted-foreground">{stat.label}</dt>
+					<dd class={['font-bold', stat.rest && restTone(stat.value)]}>
 						{formatKronor(stat.value)}
 					</dd>
 				</div>
@@ -149,48 +153,50 @@
 
 		<ul class={['divide-y divide-border transition-opacity sm:hidden', dimmed && 'opacity-60']}>
 			{#if !detail.value}
-				<li class="bg-muted/60 px-5 py-2"><Skeleton class="h-4 w-24" /></li>
+				<li class="bg-muted/60 px-5 py-2.5"><Skeleton class="h-4 w-24" /></li>
 				{#each { length: 4 }, i (i)}
-					<li class="flex flex-col gap-2.5 px-5 py-3">
+					<li class="flex flex-col gap-2 px-5 py-3">
 						<Skeleton class="h-5 w-40" />
-						<Skeleton class="h-2" />
-						<Skeleton class="h-8" />
+						<Skeleton class="h-4" />
 					</li>
 				{/each}
 			{/if}
 			{#each groups ?? [] as { scc, total, lines } (scc.id ?? scc.name)}
-				<li class="flex items-baseline justify-between gap-3 bg-muted px-5 py-2.5 font-bold">
-					<span class="min-w-0 wrap-break-word">{scc.name}</span>
-					<span class="text-sm tabular-nums">{@render amount(total.rest, true)}</span>
-				</li>
-				{#each lines as bl (bl.id ?? bl.name)}
-					{@const budget = budgetOf(bl)}
-					{@const used = num(bl.amount_uploaded)}
-					<li class="flex flex-col gap-2.5 px-5 py-3 text-sm">
-						{@render lineName(scc.name, bl)}
-						{@render lineBar(bl)}
-						<dl class="grid grid-cols-3 gap-2 text-xs tabular-nums">
-							<div class="flex flex-col">
-								<dt class="text-muted-foreground">{$_('budget.budget')}</dt>
-								<dd class="font-semibold">{@render budgetCell(bl)}</dd>
-							</div>
-							<div class="flex flex-col">
-								<dt class="text-muted-foreground">{$_('budget.spent')}</dt>
-								<dd class="font-semibold">{@render amount(used)}</dd>
-							</div>
-							<div class="flex flex-col items-end">
-								<dt class="text-muted-foreground">{$_('budget.rest')}</dt>
-								<dd class="font-bold">
+				<li>
+					<div class="flex items-baseline justify-between gap-3 bg-muted px-5 py-2.5 font-bold">
+						<span class="min-w-0 wrap-break-word">{scc.name}</span>
+						<span class="text-sm tabular-nums">{@render amount(total.rest, true)}</span>
+					</div>
+					<ul class="divide-y divide-border">
+						{#each lines as bl (bl.id ?? bl.name)}
+							{@const budget = budgetOf(bl)}
+							{@const used = num(bl.amount_uploaded)}
+							<li class="flex flex-col gap-2 px-5 py-3 text-sm">
+								{@render lineName(scc.name, bl)}
+								{@render lineBar(bl)}
+								<div class="flex items-baseline justify-between gap-3 text-xs tabular-nums">
 									{#if budget > 0}
-										{@render amount(budget - used, true)}
+										<span class="text-muted-foreground">
+											{formatWholeAmount(used)} / {formatKronor(budget)}
+										</span>
+										<span class={['font-semibold', restTone(budget - used)]}>
+											{$_(budget < used ? 'budget.over' : 'budget.left', {
+												values: { amount: formatKronor(Math.abs(budget - used)) }
+											})}
+										</span>
 									{:else}
-										<span class="text-muted-foreground">–</span>
+										<span>{@render budgetCell(bl)}</span>
+										{#if used > 0}
+											<span class="text-muted-foreground"
+												>{$_('budget.spent')} {formatKronor(used)}</span
+											>
+										{/if}
 									{/if}
-								</dd>
-							</div>
-						</dl>
-					</li>
-				{/each}
+								</div>
+							</li>
+						{/each}
+					</ul>
+				</li>
 			{/each}
 		</ul>
 
@@ -213,7 +219,7 @@
 				<Table.Body>
 					{#if !detail.value}
 						<Table.Row class="bg-muted/60">
-							<Table.Cell colspan={4} class="h-9 pl-5"><Skeleton class="h-3 w-24" /></Table.Cell>
+							<Table.Cell colspan={4} class="h-11 pl-5"><Skeleton class="h-4 w-24" /></Table.Cell>
 						</Table.Row>
 						{#each { length: 6 }, i (i)}
 							<Table.Row class="align-top">
@@ -253,7 +259,7 @@
 								</Table.Cell>
 								<Table.Cell align="right" class="py-3">{@render budgetCell(bl)}</Table.Cell>
 								<Table.Cell align="right" class="py-3">{@render amount(used)}</Table.Cell>
-								<Table.Cell align="right" class="py-3 pr-5 font-bold">
+								<Table.Cell align="right" class="py-3 pr-5 font-semibold">
 									{#if budget > 0}
 										{@render amount(budget - used, true)}
 									{/if}

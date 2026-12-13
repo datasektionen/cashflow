@@ -432,6 +432,8 @@
 		"exceeded": "Överskriden",
 		"not_in_budget": "Ej i budgeten",
 		"search": "Sök kostnadsställen",
+		"left": "{amount} kvar",
+		"over": "{amount} över",
 		"types": {
 			"committee": "Nämnder",
 			"partition": "Partitioner",

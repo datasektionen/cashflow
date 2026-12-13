@@ -434,6 +434,8 @@
 		"exceeded": "Exceeded",
 		"not_in_budget": "Not in budget",
 		"search": "Search cost centres",
+		"left": "{amount} left",
+		"over": "{amount} over",
 		"types": {
 			"committee": "Committees",
 			"partition": "Partitions",

@@ -9,7 +9,6 @@
 		attested?: number;
 		paid?: number;
 		legend?: boolean;
-		thin?: boolean;
 		class?: string;
 	};
 
@@ -19,7 +18,6 @@
 		attested = 0,
 		paid = 0,
 		legend = false,
-		thin = false,
 		class: className
 	}: Props = $props();
 
@@ -47,14 +45,7 @@
 </script>
 
 <div class={cn('flex flex-col gap-1', className)}>
-	<div
-		aria-hidden="true"
-		class={[
-			'relative overflow-hidden',
-			// Thin bars sit in lists, where empty tracks would add noise
-			thin ? 'h-1 bg-muted' : 'h-2 bg-border'
-		]}
-	>
+	<div aria-hidden="true" class="relative h-2 overflow-hidden bg-border">
 		{#each stages as stage (stage.label)}
 			<div
 				class={['absolute inset-y-0 left-0', stage.within]}
