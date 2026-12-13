@@ -9,7 +9,7 @@ export class UsersAPI {
 	}
 
 	retrieve(username: string): Promise<User> {
-		return this.apiClient.get<User>(`/users/${username}`);
+		return this.apiClient.get<User>(`/users/${username}/`);
 	}
 
 	updateBankInfo(bankInfo: BankInfo): Promise<User> {
@@ -17,10 +17,10 @@ export class UsersAPI {
 	}
 
 	actionSummary(): Promise<ActionSummary> {
-		return this.apiClient.get<ActionSummary>('/actions');
+		return this.apiClient.get<ActionSummary>('/actions/');
 	}
 
 	actionOverview(): Promise<ActionOverview> {
-		return this.apiClient.get<ActionOverview>('/actions/overview');
+		return this.apiClient.get<ActionOverview>('/actions/overview/');
 	}
 }

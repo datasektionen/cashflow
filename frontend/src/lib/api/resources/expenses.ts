@@ -15,7 +15,7 @@ export class ExpensesAPI {
 	constructor(private apiClient: ApiClient) {}
 
 	async get(id: number): Promise<Expense> {
-		return parseExpense(await this.apiClient.get<APIExpense>(`/expenses/${id}`));
+		return parseExpense(await this.apiClient.get<APIExpense>(`/expenses/${id}/`));
 	}
 
 	list(

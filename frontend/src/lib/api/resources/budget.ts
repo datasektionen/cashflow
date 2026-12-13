@@ -23,7 +23,7 @@ export class BudgetAPI {
 	}
 
 	getBudgetLine(id: number): Promise<BudgetLine> {
-		return this.apiClient.get<BudgetLine>(`/budget-lines/${id}`);
+		return this.apiClient.get<BudgetLine>(`/budget-lines/${id}/`);
 	}
 
 	retrieveCostCentre(id: number, year?: number): Promise<CostCentre> {
