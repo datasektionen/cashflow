@@ -5,7 +5,7 @@
 	import { latest } from '#lib/latest.svelte.ts';
 	import type { BudgetLine, CostCentreSummary, User } from '#lib/api/types.ts';
 	import { hasAdminAccess } from '#lib/auth.ts';
-	import { Badge, Card, Skeleton, Table } from '#lib/components/ui/index.ts';
+	import { Badge, Button, Card, Skeleton, Table } from '#lib/components/ui/index.ts';
 	import { formatKronor, formatWholeAmount } from '#lib/money.ts';
 	import UsageBar from './UsageBar.svelte';
 
@@ -40,13 +40,9 @@
 		return { budget, used, rest: budget - used };
 	}
 
-	function expensesHref(scc: string, line: string) {
-		const params = new URLSearchParams({
-			cost_centre: costCentre.name,
-			secondary_cost_centre: scc,
-			budget_line: line
-		});
-		return `/admin/expenses/?${params}`;
+	function adminHref(list: 'expenses' | 'invoices', filter: Record<string, string> = {}) {
+		const params = new URLSearchParams({ cost_centre: costCentre.name, ...filter });
+		return `/admin/${list}/?${params}`;
 	}
 
 	const restTone = (rest: number) => (rest < 0 ? 'text-danger-text' : 'text-primary-text');
@@ -81,7 +77,7 @@
 		<span class="flex min-w-0 items-center gap-2">
 			{#if admin}
 				<a
-					href={expensesHref(scc, bl.name)}
+					href={adminHref('expenses', { secondary_cost_centre: scc, budget_line: bl.name })}
 					class="min-w-0 wrap-break-word underline-offset-4 hover:underline"
 				>
 					{bl.name}
@@ -119,6 +115,16 @@
 	<div class="flex flex-col gap-3 border-b border-border px-5 py-4">
 		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
 			<h2 class="text-lg font-bold tracking-tight wrap-break-word">{costCentre.name}</h2>
+			<div class="-my-1 flex shrink-0 items-center gap-1.5">
+				{#if admin}
+					<Button variant="secondary" size="sm" href={adminHref('expenses')}>
+						{$_('budget.expenses')}
+					</Button>
+					<Button variant="secondary" size="sm" href={adminHref('invoices')}>
+						{$_('budget.invoices')}
+					</Button>
+				{/if}
+			</div>
 		</div>
 		<dl class="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
 			{#each stats as stat (stat.label)}

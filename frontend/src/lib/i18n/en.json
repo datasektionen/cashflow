@@ -434,6 +434,8 @@
 		"exceeded": "Exceeded",
 		"not_in_budget": "Not in budget",
 		"search": "Search cost centres",
+		"expenses": "Expenses",
+		"invoices": "Invoices",
 		"left": "{amount} left",
 		"over": "{amount} over",
 		"types": {
