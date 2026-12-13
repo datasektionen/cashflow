@@ -390,12 +390,6 @@ export type InvoiceFilter = ClaimFilter & {
 	invoice_number?: string;
 };
 
-export type CostCentreFilter = {
-	active?: boolean;
-	// Whether the cost centre contains a blown budget line
-	contains_blown?: boolean;
-};
-
 export type PendingPayment = {
 	owner: Profile;
 	// Full details are only exposed on the pay-gated pending endpoint.

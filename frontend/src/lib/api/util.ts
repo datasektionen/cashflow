@@ -20,3 +20,13 @@ export async function fetchAllPages<T>(
 	);
 	return [firstPage, ...rest].flatMap((page) => page.data);
 }
+
+/** Shares one call of `load` between callers, dropping a failed call so the next one retries. */
+export function cached<T>(load: () => Promise<T>): () => Promise<T> {
+	let promise: Promise<T> | undefined;
+	return () =>
+		(promise ??= load().catch((e) => {
+			promise = undefined;
+			throw e;
+		}));
+}
