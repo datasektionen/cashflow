@@ -1,3 +1,4 @@
+import { browser } from '$app/env';
 import { logger } from '#lib/logger.ts';
 import type { ErrorResponse } from '#lib/api/errors.ts';
 import type { PaginatedResponse } from '#lib/api/types.ts';
@@ -64,6 +65,8 @@ export class ApiClient {
 				{ path, status: response.status, duration_ms: duration, error },
 				'API request failed'
 			);
+			// The session ran out while the app was open
+			if (browser && error.type.endsWith('/not_authenticated/')) location.assign('/login');
 			throw error;
 		}
 
