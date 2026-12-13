@@ -9,6 +9,8 @@
 		attested?: number;
 		paid?: number;
 		legend?: boolean;
+		// Before the bar fills, in ms
+		delay?: number;
 		class?: string;
 	};
 
@@ -18,6 +20,7 @@
 		attested = 0,
 		paid = 0,
 		legend = false,
+		delay = 0,
 		class: className
 	}: Props = $props();
 
@@ -93,21 +96,26 @@
 	<!-- Padded so the thin bar is easy to hover -->
 	<div aria-hidden="true" class="-my-1.5 cursor-help py-1.5" {onpointermove} {onpointerleave}>
 		<div bind:this={track} class="relative h-2 overflow-hidden bg-border">
-			{#each stages as stage (stage.key)}
-				<div
-					class={['absolute inset-y-0 left-0', stage.within]}
-					style="width: {pct(Math.min(stage.value, limit))}%"
-				></div>
-				{#if over && stage.value > budget}
+			<div
+				class="absolute inset-0 animate-reveal motion-reduce:animate-none"
+				style:animation-delay="{delay}ms"
+			>
+				{#each stages as stage (stage.key)}
 					<div
-						class={['absolute inset-y-0', stage.beyond]}
-						style="left: {pct(budget)}%; width: {pct(stage.value) - pct(budget)}%"
+						class={['absolute inset-y-0 left-0', stage.within]}
+						style="width: {pct(Math.min(stage.value, limit))}%"
 					></div>
+					{#if over && stage.value > budget}
+						<div
+							class={['absolute inset-y-0', stage.beyond]}
+							style="left: {pct(budget)}%; width: {pct(stage.value) - pct(budget)}%"
+						></div>
+					{/if}
+				{/each}
+				{#if over}
+					<div class="absolute inset-y-0 w-0.5 bg-card" style="left: {pct(budget)}%"></div>
 				{/if}
-			{/each}
-			{#if over}
-				<div class="absolute inset-y-0 w-0.5 bg-card" style="left: {pct(budget)}%"></div>
-			{/if}
+			</div>
 		</div>
 	</div>
 	{#if legend && uploaded > 0}

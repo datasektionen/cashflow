@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
+	import { cubicOut } from 'svelte/easing';
+	import { prefersReducedMotion, Tween } from 'svelte/motion';
 	import { FileText, Pin, PinOff, Receipt, TriangleAlert } from '@lucide/svelte';
 	import { api } from '#lib/api/index.ts';
 	import { latest } from '#lib/latest.svelte.ts';
@@ -57,6 +59,13 @@
 		{ label: $_('budget.spent'), value: spent },
 		{ label: $_('budget.rest'), value: costCentre.expense - spent, rest: true }
 	]);
+
+	// The figures count up to their values, and between them when switching
+	const counters = [0, 1, 2].map(() => new Tween(0, { easing: cubicOut }));
+	$effect(() => {
+		const duration = prefersReducedMotion.current ? 0 : 700;
+		stats.forEach((stat, i) => counters[i].set(stat.value, { duration }));
+	});
 </script>
 
 {#snippet budgetCell(bl: BudgetLine)}
@@ -103,9 +112,10 @@
 	</div>
 {/snippet}
 
-{#snippet lineBar(bl: BudgetLine)}
+{#snippet lineBar(bl: BudgetLine, delay: number)}
 	{#if num(bl.amount_uploaded) > 0}
 		<UsageBar
+			{delay}
 			budget={budgetOf(bl)}
 			uploaded={num(bl.amount_uploaded)}
 			attested={num(bl.amount_attested)}
@@ -143,22 +153,24 @@
 			</div>
 		</div>
 		<dl class="grid grid-cols-3 gap-3 text-sm tabular-nums sm:flex sm:gap-6">
-			{#each stats as stat (stat.label)}
+			{#each stats as stat, i (stat.label)}
 				<div class="flex flex-col sm:flex-row sm:items-baseline sm:gap-1.5">
 					<dt class="text-muted-foreground">{stat.label}</dt>
 					<dd class={['font-bold', stat.rest && restTone(stat.value)]}>
-						{formatKronor(stat.value)}
+						{formatKronor(Math.round(counters[i].current))}
 					</dd>
 				</div>
 			{/each}
 		</dl>
-		<UsageBar
-			budget={costCentre.expense}
-			uploaded={spent}
-			attested={num(costCentre.amount_attested)}
-			paid={num(costCentre.amount_paid)}
-			legend
-		/>
+		{#key costCentre.id}
+			<UsageBar
+				budget={costCentre.expense}
+				uploaded={spent}
+				attested={num(costCentre.amount_attested)}
+				paid={num(costCentre.amount_paid)}
+				legend
+			/>
+		{/key}
 	</div>
 
 	{#if detail.error}
@@ -172,6 +184,8 @@
 			}))
 			.filter((g) => g.lines.length > 0)}
 		{@const dimmed = detail.loading && !!detail.value}
+		<!-- Line bars fill one after another, top to bottom -->
+		{@const order = new Map(groups?.flatMap((g) => g.lines).map((bl, i) => [bl, i]))}
 
 		<ul class={['divide-y divide-border transition-opacity sm:hidden', dimmed && 'opacity-60']}>
 			{#if !detail.value}
@@ -195,7 +209,7 @@
 							{@const used = num(bl.amount_uploaded)}
 							<li class="flex flex-col gap-2 px-5 py-3 text-sm">
 								{@render lineName(scc.name, bl)}
-								{@render lineBar(bl)}
+								{@render lineBar(bl, Math.min(order.get(bl) ?? 0, 12) * 40)}
 								<div class="flex items-baseline justify-between gap-3 text-xs tabular-nums">
 									{#if budget > 0}
 										<span class="text-muted-foreground">
@@ -276,7 +290,7 @@
 								<Table.Cell class="py-3 pl-5">
 									<div class="flex min-w-0 flex-col gap-2">
 										{@render lineName(scc.name, bl)}
-										{@render lineBar(bl)}
+										{@render lineBar(bl, Math.min(order.get(bl) ?? 0, 12) * 40)}
 									</div>
 								</Table.Cell>
 								<Table.Cell align="right" class="py-3">{@render budgetCell(bl)}</Table.Cell>
