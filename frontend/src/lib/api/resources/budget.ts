@@ -14,7 +14,7 @@ export class BudgetAPI {
 	}
 
 	retrieveCostCentre(id: number): Promise<CostCentre> {
-		return this.apiClient.get<CostCentre>(`/cost-centres/${id}`);
+		return this.apiClient.get<CostCentre>(`/cost-centres/${id}/`);
 	}
 
 	summary(): Promise<CostCentreSummary[]> {
