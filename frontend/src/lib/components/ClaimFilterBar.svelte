@@ -6,7 +6,7 @@
 	import { logger } from '#lib/logger.ts';
 
 	// Fetched once, since listing them asks Fortnox
-	const voucherSeriesOnce = cached(() =>
+	const loadVoucherSeries = cached(() =>
 		fetchAllPages((page, perPage) => api.voucherSeries.list(page, perPage)).catch((err) => {
 			if (!isErrorResponse(err) || !err.type.endsWith('/fortnox_service_not_available/')) {
 				throw err;
@@ -84,7 +84,7 @@
 	const names = (items: { name: string }[]) => [...new Set(items.map((it) => it.name))];
 
 	onMount(async () => {
-		const loadingVoucherSeries = voucherSeriesOnce().catch((err) => {
+		const loadingVoucherSeries = loadVoucherSeries().catch((err) => {
 			logger.error(err);
 			error($_('voucher_series_fetch_error'));
 			return [];

@@ -119,8 +119,9 @@ A table for a paginated response, with page, page size and sorting kept in the U
 	let preloadTimer: ReturnType<typeof setTimeout> | undefined;
 	function preloadRow(row: T) {
 		clearTimeout(preloadTimer);
-		const href = rowProps?.onClick ? undefined : rowProps?.href?.(row);
-		if (href) preloadTimer = setTimeout(() => preloadData(href), 50);
+		if (!rowProps?.href || rowProps.onClick) return;
+		const href = rowProps.href(row);
+		preloadTimer = setTimeout(() => preloadData(href), 50);
 	}
 
 	function handleRowAuxClick(e: MouseEvent, row: T) {
