@@ -212,6 +212,7 @@ def get_permissions(user) -> dict[Permission, bool | list[str]]:
         response = requests.get(
             settings.HIVE_URL + "/api/v1/user/" + user.username + "/permissions",
             headers={"Authorization": "Bearer " + settings.HIVE_SECRET},
+            timeout=10,
         )
         perms = json.loads(response.content.decode("utf-8"))
 
