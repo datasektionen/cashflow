@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { Pin, PinOff, TriangleAlert } from '@lucide/svelte';
+	import { FileText, Pin, PinOff, Receipt, TriangleAlert } from '@lucide/svelte';
 	import { api } from '#lib/api/index.ts';
 	import { latest } from '#lib/latest.svelte.ts';
 	import type { BudgetLine, CostCentreSummary, User } from '#lib/api/types.ts';
@@ -120,28 +120,31 @@
 		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
 			<h2 class="text-lg font-bold tracking-tight wrap-break-word">{costCentre.name}</h2>
 			<div class="-my-1 flex shrink-0 items-center gap-1.5">
+				<!-- Icons only on phones, where the labels crowd the name -->
 				{#if admin}
 					<Button variant="secondary" size="sm" href={adminHref('expenses')}>
-						{$_('budget.expenses')}
+						<Receipt class="text-muted-foreground" />
+						<span class="max-sm:sr-only">{$_('budget.expenses')}</span>
 					</Button>
 					<Button variant="secondary" size="sm" href={adminHref('invoices')}>
-						{$_('budget.invoices')}
+						<FileText class="text-muted-foreground" />
+						<span class="max-sm:sr-only">{$_('budget.invoices')}</span>
 					</Button>
 				{/if}
 				<Button variant="secondary" size="sm" onclick={ontogglepin}>
 					{#if pinned}
 						<PinOff class="text-muted-foreground" />
-						{$_('budget.unpin')}
+						<span class="max-sm:sr-only">{$_('budget.unpin')}</span>
 					{:else}
 						<Pin class="text-muted-foreground" />
-						{$_('budget.pin')}
+						<span class="max-sm:sr-only">{$_('budget.pin')}</span>
 					{/if}
 				</Button>
 			</div>
 		</div>
-		<dl class="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
+		<dl class="grid grid-cols-3 gap-3 text-sm tabular-nums sm:flex sm:gap-6">
 			{#each stats as stat (stat.label)}
-				<div class="flex items-baseline gap-1.5">
+				<div class="flex flex-col sm:flex-row sm:items-baseline sm:gap-1.5">
 					<dt class="text-muted-foreground">{stat.label}</dt>
 					<dd class={['font-bold', stat.rest && restTone(stat.value)]}>
 						{formatKronor(stat.value)}
