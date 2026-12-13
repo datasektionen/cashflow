@@ -1,10 +1,19 @@
 import { getContext, setContext } from 'svelte';
 
-export type Preferences = { sidebarSlim: boolean; receiptWidth: number };
+export type Preferences = {
+	sidebarSlim: boolean;
+	receiptWidth: number;
+	/** Names of the cost centres pinned to the top of the budget page */
+	pinnedCostCentres: string[];
+};
 
 const COOKIE = 'preferences';
 const KEY = Symbol('preferences');
-export const DEFAULT_PREFERENCES: Preferences = { sidebarSlim: false, receiptWidth: 40 };
+export const DEFAULT_PREFERENCES: Preferences = {
+	sidebarSlim: false,
+	receiptWidth: 40,
+	pinnedCostCentres: []
+};
 
 /** Reads the preferences cookie, ignoring anything malformed. */
 export function parsePreferences(raw: string | undefined): Preferences {

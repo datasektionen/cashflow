@@ -5,10 +5,20 @@
 	import { page } from '$app/state';
 	import type { CostCentreType } from '#lib/api/types.ts';
 	import { Card, Combobox, Switch } from '#lib/components/ui/index.ts';
+	import { getPreferences } from '#lib/preferences.svelte.ts';
 	import { rankOptions } from '#lib/search.ts';
 	import CostCentreDetail from './CostCentreDetail.svelte';
 
 	let { data } = $props();
+
+	const prefs = getPreferences();
+	const pinned = $derived(new Set(prefs.pinnedCostCentres));
+
+	function togglePin(name: string) {
+		prefs.pinnedCostCentres = pinned.has(name)
+			? prefs.pinnedCostCentres.filter((n) => n !== name)
+			: [...prefs.pinnedCostCentres, name];
+	}
 
 	const groups: { key: string; types: CostCentreType[] }[] = [
 		{ key: 'committee', types: ['committee'] },
@@ -83,19 +93,25 @@
 		(data.summary ?? []).toSorted((a, b) => a.name.localeCompare(b.name, 'sv'))
 	);
 	// The selection stays within the exceeded filter so the detail never shows a filtered-out cost centre
-	const shown = $derived(summary.filter((cc) => !blownOnly || cc.blown_lines > 0));
+	const shown = $derived(
+		summary
+			.filter((cc) => !blownOnly || cc.blown_lines > 0)
+			.toSorted((a, b) => Number(pinned.has(b.name)) - Number(pinned.has(a.name)))
+	);
 	const selected = $derived(
 		shown.find((cc) => cc.id === selectedId) ??
+			shown.find((cc) => pinned.has(cc.name)) ??
 			shown.find((cc) => Number(cc.amount_uploaded) > 0) ??
 			shown[0]
 	);
 	const list = $derived(query.trim() ? rankOptions(shown, query, (cc) => cc.name) : shown);
-	const listGroups = $derived(
-		groups.map((group) => ({
+	const listGroups = $derived([
+		{ label: $_('budget.pinned'), items: list.filter((cc) => pinned.has(cc.name)) },
+		...groups.map((group) => ({
 			label: $_(`budget.types.${group.key}`),
-			items: list.filter((cc) => group.types.includes(cc.type))
+			items: list.filter((cc) => !pinned.has(cc.name) && group.types.includes(cc.type))
 		}))
-	);
+	]);
 
 	// Keeps the selected cost centre in view, e.g. after a deep link
 	$effect(() => {
@@ -206,7 +222,17 @@
 
 			{#if selected}
 				<div class="min-w-0 lg:min-h-0">
-					<CostCentreDetail costCentre={selected} {blownOnly} user={data.user} />
+					<CostCentreDetail
+						costCentre={selected}
+						pinned={pinned.has(selected.name)}
+						ontogglepin={() => {
+							// Keeps it selected when it stops being the default
+							select(selected.id);
+							togglePin(selected.name);
+						}}
+						{blownOnly}
+						user={data.user}
+					/>
 				</div>
 			{/if}
 		</div>

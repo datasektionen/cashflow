@@ -436,6 +436,9 @@
 		"invoices": "Fakturor",
 		"left": "{amount} kvar",
 		"over": "{amount} över",
+		"pin": "Fäst",
+		"pinned": "Fästa",
+		"unpin": "Lossa",
 		"types": {
 			"committee": "Nämnder",
 			"partition": "Partitioner",

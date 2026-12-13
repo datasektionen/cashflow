@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { TriangleAlert } from '@lucide/svelte';
+	import { Pin, PinOff, TriangleAlert } from '@lucide/svelte';
 	import { api } from '#lib/api/index.ts';
 	import { latest } from '#lib/latest.svelte.ts';
 	import type { BudgetLine, CostCentreSummary, User } from '#lib/api/types.ts';
@@ -11,10 +11,14 @@
 
 	let {
 		costCentre,
+		pinned,
+		ontogglepin,
 		blownOnly,
 		user
 	}: {
 		costCentre: CostCentreSummary;
+		pinned: boolean;
+		ontogglepin: () => void;
 		blownOnly: boolean;
 		user: User | null;
 	} = $props();
@@ -124,6 +128,15 @@
 						{$_('budget.invoices')}
 					</Button>
 				{/if}
+				<Button variant="secondary" size="sm" onclick={ontogglepin}>
+					{#if pinned}
+						<PinOff class="text-muted-foreground" />
+						{$_('budget.unpin')}
+					{:else}
+						<Pin class="text-muted-foreground" />
+						{$_('budget.pin')}
+					{/if}
+				</Button>
 			</div>
 		</div>
 		<dl class="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">

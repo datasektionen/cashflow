@@ -438,6 +438,9 @@
 		"invoices": "Invoices",
 		"left": "{amount} left",
 		"over": "{amount} over",
+		"pin": "Pin",
+		"pinned": "Pinned",
+		"unpin": "Unpin",
 		"types": {
 			"committee": "Committees",
 			"partition": "Partitions",
