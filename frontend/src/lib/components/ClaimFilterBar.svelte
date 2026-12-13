@@ -224,13 +224,7 @@
 	<span class="text-xs text-muted-foreground">{vs.description}</span>
 {/snippet}
 
-<!-- The full budget loads once someone heads for the filters, not on every list -->
-<div
-	role="search"
-	class="mb-4 flex flex-col gap-3"
-	onpointerenter={budget.preload}
-	onfocusin={budget.preload}
->
+<div role="search" class="mb-4 flex flex-col gap-3">
 	<div class="flex flex-col gap-2 md:flex-row md:items-start">
 		<div class="flex flex-1 flex-wrap gap-2 *:min-w-0 *:flex-[1_1_13rem]">
 			{#key resetKey}

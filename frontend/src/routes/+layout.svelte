@@ -3,7 +3,7 @@
 	import '#lib/i18n/index.ts'; // initialize i18n
 	import { page } from '$app/state';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import NavBar from '#lib/components/nav/NavBar.svelte';
 	import { Tooltip } from 'bits-ui';
@@ -15,8 +15,14 @@
 	import { hasAdminAccess } from '#lib/auth.ts';
 	import { setPreferences } from '#lib/preferences.svelte.ts';
 	import type { Snippet } from 'svelte';
+	import { budget } from '#lib/stores/budget.ts';
 
 	let { children, data }: LayoutProps = $props();
+
+	// Budget fields and filters then fill in at once
+	onMount(() => {
+		if (data.user) budget.preload();
+	});
 
 	// On desktop the content scrolls below the navbar instead of the window
 	let scroller: HTMLDivElement;
