@@ -1,5 +1,21 @@
 <script module lang="ts">
 	import { TRISTATE_KEYS } from '#lib/api/claimFilter.ts';
+	import { api } from '#lib/api/index.ts';
+	import { cached, fetchAllPages } from '#lib/api/util.ts';
+	import { isErrorResponse } from '#lib/api/errors.ts';
+	import { logger } from '#lib/logger.ts';
+
+	// Fetched once, since listing them asks Fortnox
+	const voucherSeriesOnce = cached(() =>
+		fetchAllPages((page, perPage) => api.voucherSeries.list(page, perPage)).catch((err) => {
+			if (!isErrorResponse(err) || !err.type.endsWith('/fortnox_service_not_available/')) {
+				throw err;
+			}
+			logger.error(err);
+			// Use the series on existing claims instead
+			return api.voucherSeries.list(1, 100, false).then((res) => res.data);
+		})
+	);
 
 	export type Filter =
 		| (typeof TRISTATE_KEYS)[number]
@@ -38,12 +54,8 @@
 		SecondaryCostCentre,
 		VoucherSeries
 	} from '#lib/api/types.ts';
-	import { api } from '#lib/api/index.ts';
-	import { fetchAllPages } from '#lib/api/util.ts';
 	import { budget } from '#lib/stores/budget.ts';
-	import { isErrorResponse } from '#lib/api/errors.ts';
 	import { error } from '#lib/stores/alerts.ts';
-	import { logger } from '#lib/logger.ts';
 	import { Button, Checkbox, Combobox } from '#lib/components/ui/index.ts';
 
 	let {
@@ -72,20 +84,8 @@
 	const names = (items: { name: string }[]) => [...new Set(items.map((it) => it.name))];
 
 	onMount(async () => {
-		const loadingVoucherSeries = fetchAllPages((page, perPage) =>
-			api.voucherSeries.list(page, perPage)
-		).catch(async (err) => {
-			if (isErrorResponse(err)) {
-				logger.error(err);
-				if (err.type.endsWith('/fortnox_service_not_available/')) {
-					// Attempt to fetch voucher series from existing expenses instead
-					try {
-						return await api.voucherSeries.list(1, 100, false).then((res) => res.data);
-					} catch (fallbackErr) {
-						logger.error(fallbackErr);
-					}
-				}
-			}
+		const loadingVoucherSeries = voucherSeriesOnce().catch((err) => {
+			logger.error(err);
 			error($_('voucher_series_fetch_error'));
 			return [];
 		});
