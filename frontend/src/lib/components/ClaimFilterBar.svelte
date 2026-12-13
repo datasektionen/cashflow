@@ -72,9 +72,7 @@
 	const names = (items: { name: string }[]) => [...new Set(items.map((it) => it.name))];
 
 	onMount(async () => {
-		costCentres = await budget.costCentres();
-
-		voucherSeries = await fetchAllPages((page, perPage) =>
+		const loadingVoucherSeries = fetchAllPages((page, perPage) =>
 			api.voucherSeries.list(page, perPage)
 		).catch(async (err) => {
 			if (isErrorResponse(err)) {
@@ -92,17 +90,15 @@
 			return [];
 		});
 
-		const selectedCostCentre = costCentres.find((cc) => cc.name === filterValue('cost_centre'));
-		if (selectedCostCentre) {
-			secondaryCostCentres = await budget.secondaryCostCentres(selectedCostCentre);
-		}
+		costCentres = await budget.costCentres();
+		secondaryCostCentres =
+			costCentres.find((cc) => cc.name === filterValue('cost_centre'))?.secondary_cost_centres ??
+			[];
+		budgetLines =
+			secondaryCostCentres.find((scc) => scc.name === filterValue('secondary_cost_centre'))
+				?.budget_lines ?? [];
 
-		const selectedSecondaryCostCentre = secondaryCostCentres.find(
-			(scc) => scc.name === filterValue('secondary_cost_centre')
-		);
-		if (selectedSecondaryCostCentre) {
-			budgetLines = await budget.budgetLines(selectedSecondaryCostCentre);
-		}
+		voucherSeries = await loadingVoucherSeries;
 	});
 
 	const filterKeys = [
@@ -188,15 +184,14 @@
 		value: string
 	) {
 		if (key === 'cost_centre') {
-			const costCentre = costCentres.find((cc) => cc.name === value);
-			secondaryCostCentres = costCentre ? await budget.secondaryCostCentres(costCentre) : [];
+			secondaryCostCentres =
+				costCentres.find((cc) => cc.name === value)?.secondary_cost_centres ?? [];
 			budgetLines = [];
 		} else if (key === 'secondary_cost_centre') {
 			const secondaryCostCentre = secondaryCostCentres.find((scc) => scc.name === value);
 			budgetLines =
-				secondaryCostCentre?.id != null
-					? await budget.budgetLines(secondaryCostCentre)
-					: await api.budget.listBudgetLines(1, 100).then((res) => res.data);
+				secondaryCostCentre?.budget_lines ??
+				(await api.budget.listBudgetLines(1, 100).then((res) => res.data));
 		}
 
 		await navigate((params) => {

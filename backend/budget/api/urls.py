@@ -6,6 +6,7 @@ from budget.api.views import (
     CostCentreDetailView,
     CostCentreList,
     CostCentreSummaryList,
+    CostCentreTree,
     SecondaryCostCentreList,
 )
 
@@ -16,6 +17,7 @@ urlpatterns = [
         CostCentreSummaryList.as_view(),
         name="costcentre-summary",
     ),
+    path("cost-centres/tree/", CostCentreTree.as_view(), name="costcentre-tree"),
     path(
         "cost-centres/<int:cost_centre_id>/",
         CostCentreDetailView.as_view(),

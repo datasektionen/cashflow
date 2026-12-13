@@ -109,3 +109,19 @@ def test_detail_rejects_invalid_year(api_client, gordian):
 
 def test_requires_authentication(db, gordian):
     assert APIClient().get(URL).status_code == 403
+
+
+def test_tree_nests_the_budget_and_lists_claimed_cost_centres(api_client, user, gordian):
+    claim_part(ProfileFactory(user=user), "Gammal", "Allmänt", "Mat", "10")
+
+    response = api_client.get("/api/cost-centres/tree/")
+
+    assert response.status_code == 200
+    ccs = by_name(response)
+    assert list(ccs) == ["Ada", "Dive", "Gammal"]
+    [allmant] = ccs["Ada"]["secondary_cost_centres"]
+    assert allmant["cost_centre_id"] == 1
+    assert [bl["name"] for bl in allmant["budget_lines"]] == ["Mat", "Pynt"]
+    assert allmant["budget_lines"][0]["secondary_cost_centre_id"] == 10
+    assert ccs["Gammal"]["active"] is False
+    assert "secondary_cost_centres" not in ccs["Gammal"]

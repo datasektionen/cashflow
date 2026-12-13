@@ -2,30 +2,12 @@ import type { ApiClient } from '#lib/api/client.ts';
 import type {
 	BudgetLine,
 	CostCentre,
-	CostCentreFilter,
 	CostCentreSummary,
-	PaginatedResponse,
-	SecondaryCostCentre
+	PaginatedResponse
 } from '#lib/api/types.ts';
 
 export class BudgetAPI {
 	constructor(private apiClient: ApiClient) {}
-
-	listCostCentres(
-		page: number,
-		perPage: number,
-		filter?: CostCentreFilter
-	): Promise<PaginatedResponse<CostCentre>> {
-		return this.apiClient.list('/cost-centres/', { page, per_page: perPage, ...filter });
-	}
-
-	listSecondaryCostCentres(
-		page: number,
-		perPage: number,
-		filter?: { active?: boolean; cost_centre?: number; costcentre_id?: number }
-	): Promise<PaginatedResponse<SecondaryCostCentre>> {
-		return this.apiClient.list('/secondary-cost-centres/', { page, per_page: perPage, ...filter });
-	}
 
 	listBudgetLines(
 		page: number,
@@ -33,6 +15,11 @@ export class BudgetAPI {
 		filter?: { active?: boolean; secondary_cost_centre?: number }
 	): Promise<PaginatedResponse<BudgetLine>> {
 		return this.apiClient.list('/budget-lines/', { page, per_page: perPage, ...filter });
+	}
+
+	/** Every cost centre with its secondary cost centres and budget lines. */
+	tree(): Promise<CostCentre[]> {
+		return this.apiClient.get<CostCentre[]>('/cost-centres/tree/');
 	}
 
 	getBudgetLine(id: number): Promise<BudgetLine> {

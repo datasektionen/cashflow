@@ -36,7 +36,6 @@
 		sameBudgetLine,
 		type BudgetLineUsage
 	} from '#lib/budgetUsage.ts';
-	import { SvelteSet } from 'svelte/reactivity';
 	import { api } from '#lib/api/index.ts';
 	import { logger } from '#lib/logger.ts';
 	import { fade } from 'svelte/transition';
@@ -60,74 +59,48 @@
 	}: Props = $props();
 
 	let costCentres: CostCentre[] = $state([]);
-	let secondaryCostCentresByPart: SecondaryCostCentre[][] = $state([]);
-	let budgetLinesByPart: BudgetLine[][] = $state([]);
+	let loading = $state(true);
 	// The parts as they were when the form was opened. When updating a claim,
 	// these are already included in the budget lines' uploaded amounts.
 	let initialParts: PartCreateUpdate[] = [];
-	// Parts whose options are loading; -1 while the cost centres load
-	const loading = new SvelteSet<number>();
-	const isLoading = (i: number) => loading.has(i) || loading.has(-1);
 
 	onMount(async () => {
 		initialParts = parts.map((part) => ({ ...part }));
-
-		budget.preload();
-		loading.add(-1);
-		costCentres = await budget.costCentres().then((res) => res.filter((cc) => cc.active));
-		loading.delete(-1);
-
-		secondaryCostCentresByPart = parts.map(() => []);
-		budgetLinesByPart = parts.map(() => []);
 		budgetUsage = parts.map(() => null);
-		await Promise.all(parts.map((_, i) => loadSecondaryCostCentres(i)));
+
+		costCentres = (await budget.costCentres()).filter((cc) => cc.active);
+		loading = false;
+
 		await Promise.all(
 			parts.map((part, i) => part.budget_line && onBudgetLineChange(i, part.budget_line))
 		);
 	});
 
-	async function loadSecondaryCostCentres(i: number) {
-		const costCentre = costCentres.find((cc) => cc.name === parts[i].cost_centre);
-		secondaryCostCentresByPart[i] = costCentre
-			? (await budget.secondaryCostCentres(costCentre)).filter((scc) => scc.active)
-			: [];
+	const secondaryCostCentresOf = (part: PartCreateUpdate): SecondaryCostCentre[] =>
+		costCentres.find((cc) => cc.name === part.cost_centre)?.secondary_cost_centres ?? [];
 
-		await loadBudgetLines(i);
-	}
+	const budgetLinesOf = (part: PartCreateUpdate): BudgetLine[] =>
+		secondaryCostCentresOf(part).find((scc) => scc.name === part.secondary_cost_centre)
+			?.budget_lines ?? [];
 
-	async function loadBudgetLines(i: number) {
-		const secondaryCostCentre = secondaryCostCentresByPart[i]?.find(
-			(scc) => scc.name === parts[i].secondary_cost_centre
-		);
-		budgetLinesByPart[i] = secondaryCostCentre
-			? (await budget.budgetLines(secondaryCostCentre)).filter((bl) => bl.active)
-			: [];
-	}
-
-	async function onCostCentreChange(i: number, value: string) {
+	function onCostCentreChange(i: number, value: string) {
 		parts[i].cost_centre = value;
 		parts[i].secondary_cost_centre = '';
 		parts[i].budget_line = '';
 		budgetUsage[i] = null;
-		loading.add(i);
-		await loadSecondaryCostCentres(i);
-		loading.delete(i);
 	}
 
-	async function onSecondaryCostCentreChange(i: number, value: string) {
+	function onSecondaryCostCentreChange(i: number, value: string) {
 		parts[i].secondary_cost_centre = value;
 		parts[i].budget_line = '';
 		budgetUsage[i] = null;
-		loading.add(i);
-		await loadBudgetLines(i);
-		loading.delete(i);
 	}
 
 	async function onBudgetLineChange(i: number, value: string) {
 		// Fetch the budget line's uploaded amount to check if it is exceeded
 		budgetUsage[i] = null;
 
-		const id = budgetLinesByPart[i].find((bl) => bl.name === value)?.id;
+		const id = budgetLinesOf(parts[i]).find((bl) => bl.name === value)?.id;
 		if (id == null) {
 			logger.error(`Budget line ${value} not found for part ${i}`);
 			return;
@@ -157,8 +130,6 @@
 
 	async function addPart() {
 		parts = [...parts, newPart()];
-		secondaryCostCentresByPart = [...secondaryCostCentresByPart, []];
-		budgetLinesByPart = [...budgetLinesByPart, []];
 		budgetUsage = [...budgetUsage, null];
 		await tick();
 		focusPart(parts.length - 1);
@@ -166,8 +137,6 @@
 
 	async function removePart(i: number) {
 		parts = parts.filter((_, j) => j !== i);
-		secondaryCostCentresByPart = secondaryCostCentresByPart.filter((_, j) => j !== i);
-		budgetLinesByPart = budgetLinesByPart.filter((_, j) => j !== i);
 		budgetUsage = budgetUsage.filter((_, j) => j !== i);
 		await tick();
 		focusPart(Math.min(i, parts.length - 1));
@@ -221,7 +190,7 @@
 			bind:value={parts[i][key]}
 			onchange={(v) => onchange(i, v)}
 			onblur={() => onValidate(`part-${i}-${field}`)}
-			loading={isLoading(i)}
+			{loading}
 			{locked}
 		/>
 		{#if key === 'budget_line' && budgetUsage[i]}
@@ -270,7 +239,7 @@
 				'secondary_cost_centre',
 				'secondarycostcenter',
 				'secondary_cost_center',
-				(secondaryCostCentresByPart[i] ?? []).map((scc) => scc.name),
+				secondaryCostCentresOf(part).map((scc) => scc.name),
 				onSecondaryCostCentreChange,
 				part.cost_centre === ''
 			)}
@@ -279,7 +248,7 @@
 				'budget_line',
 				'budgetline',
 				'budget_line',
-				(budgetLinesByPart[i] ?? []).map((bl) => bl.name),
+				budgetLinesOf(part).map((bl) => bl.name),
 				onBudgetLineChange,
 				part.secondary_cost_centre === ''
 			)}

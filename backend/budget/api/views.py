@@ -100,6 +100,48 @@ class CostCentreList(GenericAPIView):
         return Response(CostCentreSerializer(result, many=True).data)
 
 
+class CostCentreTree(APIView):
+    """Every cost centre with its secondary cost centres and budget lines.
+
+    Cost centres only found on claims come last, inactive and without
+    secondary cost centres.
+    """
+
+    def get(self, request: Request) -> Response:
+        lines: dict[int, list] = {}
+        for bl in list_budget_lines_from_gordian():
+            lines.setdefault(bl.scc_id, []).append({**bl.model_dump(), "active": True})
+
+        sccs: dict[int, list] = {}
+        for scc in list_secondary_cost_centres_from_gordian():
+            sccs.setdefault(scc.cc_id, []).append(
+                {
+                    **scc.model_dump(),
+                    "active": True,
+                    "budget_lines": lines.get(scc.id, []),
+                }
+            )
+
+        ccs = list_cost_centres_from_gordian()
+        active = [
+            {
+                **cc.model_dump(),
+                "active": True,
+                "secondary_cost_centres": sccs.get(cc.id, []),
+            }
+            for cc in ccs
+        ]
+
+        names = {cc.name for cc in ccs}
+        claimed = ClaimPart.objects.values_list("cost_centre", flat=True).distinct()
+        inactive = [
+            {"id": None, "name": name, "type": None, "active": False}
+            for name in sorted({name for name in claimed if name and name not in names})
+        ]
+
+        return Response(CostCentreSerializer(active + inactive, many=True).data)
+
+
 class SecondaryCostCentreList(GenericAPIView):
     """List secondary cost centres from GOrdian.
 
