@@ -15,7 +15,7 @@ export class InvoicesAPI {
 	constructor(private apiClient: ApiClient) {}
 
 	async get(id: number): Promise<Invoice> {
-		return parseInvoice(await this.apiClient.get<APIInvoice>(`invoices/${id}`));
+		return parseInvoice(await this.apiClient.get<APIInvoice>(`/invoices/${id}/`));
 	}
 
 	list(
