@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { Pin, Search, TriangleAlert } from '@lucide/svelte';
-	import { afterNavigate, replaceState } from '$app/navigation';
+	import { ChevronLeft, Pin, Search, TriangleAlert } from '@lucide/svelte';
+	import { afterNavigate, goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { CostCentreType } from '#lib/api/types.ts';
 	import { Card, Combobox, Switch } from '#lib/components/ui/index.ts';
@@ -30,12 +30,9 @@
 
 	let query = $state('');
 	let blownOnly = $state(page.url.searchParams.get('contains_blown') === 'true');
-	// GOrdian's ids start at 0
-	const ccParam = page.url.searchParams.get('cc');
-	let selectedId = $state(ccParam === null ? null : Number(ccParam));
 
 	function urlWith(change: Record<string, string | null>) {
-		const url = new URL(location.href);
+		const url = new URL(page.url.href);
 		for (const [key, value] of Object.entries(change)) {
 			if (value === null) url.searchParams.delete(key);
 			else url.searchParams.set(key, value);
@@ -47,16 +44,24 @@
 	const setParams = (change: Record<string, string | null>) =>
 		replaceState(urlWith(change), page.state);
 
-	function select(id: number) {
-		selectedId = id;
-		setParams({ cc: String(id) });
-	}
+	// The open cost centre, by name; none shows the overview
+	let ccName = $state(page.url.searchParams.get('cc'));
 
-	// Parts link here as /budget/#<cost centre name>; the hash keeps the selection on reload
+	// Switching in the open view doesn't add to the history; opening one from the overview does
+	function select(name: string) {
+		ccName = name;
+		setParams({ cc: name });
+	}
+	const hrefFor = (change: Record<string, string | null>) => {
+		const url = urlWith(change);
+		return url.pathname + url.search;
+	};
+
+	// Older links name the cost centre in the hash
 	afterNavigate(() => {
 		const name = decodeURIComponent(location.hash.slice(1));
-		const match = name && summary.find((cc) => cc.name === name);
-		if (match) selectedId = match.id;
+		if (name) select(name);
+		else ccName = new URL(location.href).searchParams.get('cc');
 	});
 
 	// The list is one tab stop; arrow keys move between cost centres
@@ -87,24 +92,26 @@
 		e.preventDefault();
 		const id = e.key === 'Enter' ? best.id : focusId;
 		nav?.querySelector<HTMLElement>(`[data-cc="${id}"]`)?.focus();
-		if (e.key === 'Enter') select(best.id);
+		if (e.key === 'Enter') select(best.name);
+	}
+
+	// Enter opens the best match
+	function onOverviewKeydown(e: KeyboardEvent) {
+		if (e.key !== 'Enter' || !list[0]) return;
+		e.preventDefault();
+		goto(hrefFor({ cc: list[0].name }));
 	}
 
 	const summary = $derived(
 		(data.summary ?? []).toSorted((a, b) => a.name.localeCompare(b.name, 'sv'))
 	);
 	// The selection stays within the exceeded filter so the detail never shows a filtered-out cost centre
-	const shown = $derived(
-		summary
-			.filter((cc) => !blownOnly || cc.blown_lines > 0)
-			.toSorted((a, b) => Number(pinned.has(b.name)) - Number(pinned.has(a.name)))
-	);
-	const selected = $derived(
-		shown.find((cc) => cc.id === selectedId) ??
-			shown.find((cc) => pinned.has(cc.name)) ??
-			shown.find((cc) => Number(cc.amount_uploaded) > 0) ??
-			shown[0]
-	);
+	const shown = $derived(summary.filter((cc) => !blownOnly || cc.blown_lines > 0));
+	const selected = $derived.by(() => {
+		if (ccName === null) return undefined;
+		const name = ccName.toLocaleLowerCase('sv');
+		return shown.find((cc) => cc.name.toLocaleLowerCase('sv') === name) ?? shown[0];
+	});
 	const list = $derived(query.trim() ? rankOptions(shown, query, (cc) => cc.name) : shown);
 	// Pinned ones stay in their own group too
 	const listGroups = $derived([
@@ -133,7 +140,19 @@
 </script>
 
 <header class="flex flex-wrap items-center gap-x-6 gap-y-3 pb-6">
-	<h1 class="mr-auto text-3xl font-bold tracking-tight">{$_('budget.title')}</h1>
+	<h1 class="mr-auto text-3xl font-bold tracking-tight">
+		{#if selected}
+			<a
+				href={hrefFor({ cc: null })}
+				class="-ml-1.5 inline-flex items-center gap-1 transition-colors hover:text-muted-foreground"
+			>
+				<ChevronLeft class="size-7" />
+				{$_('budget.title')}
+			</a>
+		{:else}
+			{$_('budget.title')}
+		{/if}
+	</h1>
 	<label
 		class="order-last flex w-full cursor-pointer items-center gap-2 text-sm sm:order-none sm:w-auto"
 	>
@@ -151,6 +170,49 @@
 <div class="flex flex-col gap-6">
 	{#if data.summary === null}
 		<p class="text-sm text-danger-text">{$_('budget.load_error')}</p>
+	{:else if !selected}
+		<label
+			class="flex shrink-0 items-center gap-2.5 border border-border bg-card px-4 ring-primary ring-inset focus-within:ring-1 sm:max-w-sm"
+		>
+			<Search class="size-4 shrink-0 text-muted-foreground" />
+			<input
+				type="search"
+				bind:value={query}
+				onkeydown={onOverviewKeydown}
+				placeholder={$_('budget.search')}
+				class="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+			/>
+		</label>
+		{#each listGroups as { label, pinned: pinnedGroup, items } (label)}
+			{#if items.length > 0}
+				<section class="flex flex-col gap-2">
+					<h2
+						class="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+					>
+						{#if pinnedGroup}<Pin class="size-3" />{/if}
+						{label}
+					</h2>
+					<ul class="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]">
+						{#each items as cc (cc.id)}
+							<li>
+								<a
+									href={hrefFor({ cc: cc.name })}
+									class="flex h-full items-center gap-2 border border-border bg-card px-4 py-3 text-sm font-medium transition-colors hover:border-primary hover:bg-accent hover:text-accent-foreground"
+								>
+									<!-- Swedish names, hyphenated where they break -->
+									<span lang="sv" class="min-w-0 flex-1 wrap-break-word hyphens-auto"
+										>{cc.name}</span
+									>
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
+		{/each}
+		{#if list.length === 0}
+			<p class="py-6 text-center text-sm text-muted-foreground">{$_('no_results')}</p>
+		{/if}
 	{:else}
 		<div
 			bind:this={split}
@@ -159,10 +221,10 @@
 		>
 			<Combobox
 				items={list}
-				getValue={(cc) => String(cc.id)}
+				getValue={(cc) => cc.name}
 				getLabel={(cc) => cc.name}
-				value={selected && selectedVisible ? String(selected.id) : ''}
-				onchange={(v) => v && select(Number(v))}
+				value={selected && selectedVisible ? selected.name : ''}
+				onchange={(v) => v && select(v)}
 				label={$_('budget.search')}
 				clearable
 				class="lg:hidden"
@@ -220,7 +282,7 @@
 											aria-current={active || undefined}
 											data-cc={cc.id}
 											tabindex={cc.id === focusId && !copy ? 0 : -1}
-											onclick={() => select(cc.id)}
+											onclick={() => select(cc.name)}
 											class={[
 												'flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm transition-colors',
 												active ? 'bg-accent font-semibold text-accent-foreground' : 'hover:bg-muted'
@@ -242,21 +304,15 @@
 				</nav>
 			</Card>
 
-			{#if selected}
-				<div class="min-w-0 lg:min-h-0">
-					<CostCentreDetail
-						costCentre={selected}
-						pinned={pinned.has(selected.name)}
-						ontogglepin={() => {
-							// Keeps it selected when it stops being the default
-							select(selected.id);
-							togglePin(selected.name);
-						}}
-						{blownOnly}
-						user={data.user}
-					/>
-				</div>
-			{/if}
+			<div class="min-w-0 lg:min-h-0">
+				<CostCentreDetail
+					costCentre={selected}
+					pinned={pinned.has(selected.name)}
+					ontogglepin={() => togglePin(selected.name)}
+					{blownOnly}
+					user={data.user}
+				/>
+			</div>
 		</div>
 	{/if}
 </div>
