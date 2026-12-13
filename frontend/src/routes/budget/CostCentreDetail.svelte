@@ -130,7 +130,7 @@
 {/snippet}
 
 <Card padded={false} class="flex min-w-0 flex-col lg:h-full">
-	<div class="flex flex-col gap-3 border-b border-border px-5 py-4">
+	<div class="flex flex-col gap-2.5 border-b border-border px-5 py-3">
 		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
 			<h2 class="text-lg font-bold tracking-tight wrap-break-word">{costCentre.name}</h2>
 			<div class="-my-1 flex shrink-0 items-center gap-1.5">
@@ -257,14 +257,15 @@
 		>
 			<table class="w-full min-w-[38rem] text-sm tabular-nums">
 				<Table.Header class="sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]">
-					<Table.Row class="border-0">
+					<Table.Row class="border-0 [&>th]:h-8">
 						<Table.Head class="pl-5">{$_('budget_line')}</Table.Head>
 						<Table.Head align="right" class="w-32">{$_('budget.budget')}</Table.Head>
 						<Table.Head align="right" class="w-32">{$_('budget.spent')}</Table.Head>
 						<Table.Head align="right" class="w-32 pr-5">{$_('budget.rest')}</Table.Head>
 					</Table.Row>
 				</Table.Header>
-				<Table.Body>
+				<!-- The last line keeps its border, so a short list doesn't trail off -->
+				<Table.Body class="[&_tr:last-child]:border-b">
 					{#if !detail.value}
 						<Table.Row class="bg-muted/60">
 							<Table.Cell colspan={4} class="h-11 pl-5"><Skeleton class="h-4 w-24" /></Table.Cell>
