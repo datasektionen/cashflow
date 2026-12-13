@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { Search, TriangleAlert } from '@lucide/svelte';
+	import { Pin, Search, TriangleAlert } from '@lucide/svelte';
 	import { afterNavigate, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { CostCentreType } from '#lib/api/types.ts';
@@ -105,11 +105,13 @@
 			shown[0]
 	);
 	const list = $derived(query.trim() ? rankOptions(shown, query, (cc) => cc.name) : shown);
+	// Pinned ones stay in their own group too
 	const listGroups = $derived([
-		{ label: $_('budget.pinned'), items: list.filter((cc) => pinned.has(cc.name)) },
+		{ label: $_('budget.pinned'), pinned: true, items: list.filter((cc) => pinned.has(cc.name)) },
 		...groups.map((group) => ({
 			label: $_(`budget.types.${group.key}`),
-			items: list.filter((cc) => !pinned.has(cc.name) && group.types.includes(cc.type))
+			pinned: false,
+			items: list.filter((cc) => group.types.includes(cc.type))
 		}))
 	]);
 
@@ -180,24 +182,27 @@
 				<nav
 					bind:this={nav}
 					onkeydown={onListKeydown}
-					class="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2"
+					class="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2"
 				>
-					{#each listGroups as { label, items } (label)}
+					{#each listGroups as { label, pinned: pinnedGroup, items } (label)}
 						{#if items.length > 0}
 							<p
-								class="px-4 pt-3 pb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+								class="flex items-center gap-1.5 px-4 pt-3 pb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
 							>
+								{#if pinnedGroup}<Pin class="size-3" />{/if}
 								{label}
 							</p>
 							<ul>
 								{#each items as cc (cc.id)}
 									{@const active = cc.id === selected?.id}
+									<!-- A pinned one's copy in its own group isn't a separate tab stop -->
+									{@const copy = !pinnedGroup && pinned.has(cc.name)}
 									<li>
 										<button
 											type="button"
 											aria-current={active || undefined}
 											data-cc={cc.id}
-											tabindex={cc.id === focusId ? 0 : -1}
+											tabindex={cc.id === focusId && !copy ? 0 : -1}
 											onclick={() => select(cc.id)}
 											class={[
 												'flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm transition-colors',
