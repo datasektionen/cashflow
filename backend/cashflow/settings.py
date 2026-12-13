@@ -309,6 +309,11 @@ GORDIAN_COST_CENTER_CACHE_TIMEOUT = 12
 # How long (hours) to cache profile pictures from rfinger
 PROFILE_PICTURE_CACHE_TIMEOUT = 12
 
+TAITAN_URL = os.getenv("TAITAN_URL", "https://taitan.datasektionen.se")
+
+# How long (hours) to cache cost centre logos from the website
+LOGO_CACHE_TIMEOUT = 12
+
 
 NOTIFICATION_PROVIDER = "cashflow.spam.SpamMail"
 

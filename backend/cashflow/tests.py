@@ -1,13 +1,14 @@
 import json
 from unittest.mock import patch
 
+import requests
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client
 from django.urls import reverse
 from pytest import fixture, mark, raises
 
-from cashflow import gordian
+from cashflow import gordian, taitan
 from cashflow.dauth import Hive, Permission
 from cashflow.utils import may_authenticate_fortnox
 from core.models import Claim
@@ -330,3 +331,62 @@ class TestGordianBudget:
         with raises(ValueError):
             gordian.get_budget()
         assert cache.get(gordian.BUDGET_CACHE_KEY) is None
+
+
+class TestTaitanLogos:
+    @fixture(autouse=True)
+    def empty_cache(self):
+        cache.delete(taitan.LOGOS_CACHE_KEY)
+
+    @fixture
+    def api(self, mocker):
+        page = {
+            "title": "Nämnder",
+            "slug": "/namnder",
+            "nav": [
+                {
+                    "title": "Informationsorganet",
+                    "slug": "/namnder/informationsorganet",
+                    "nav": [
+                        {
+                            "title": "Crash & Bränn",
+                            "slug": "/namnder/informationsorganet/systemgruppen",
+                            "image": "https://assets/systemgruppen.svg",
+                        }
+                    ],
+                },
+                {
+                    "title": "Jämlikhetsnämnden",
+                    "slug": "/namnder/paverkansorganet/jamlikhetsnamnden",
+                    "image": "https://assets/jn.svg",
+                },
+                {
+                    "title": "METAspexet",
+                    "slug": "/namnder/projekt/metaspexet",
+                    "image": "https://assets/metaspexet.svg",
+                },
+            ],
+        }
+        response = mocker.Mock(status_code=200, text=json.dumps(page))
+        return mocker.patch("cashflow.taitan.requests.get", return_value=response)
+
+    @mark.parametrize(
+        ("name", "logo"),
+        [
+            ("Jämlikhetsnämnden", "https://assets/jn.svg"),
+            ("METAspexet 2027", "https://assets/metaspexet.svg"),
+            ("Systemgruppen", "https://assets/systemgruppen.svg"),
+            ("Centralt", None),
+        ],
+    )
+    def test_finds_a_cost_centres_logo(self, api, name, logo):
+        assert taitan.get_logos().get(taitan.logo_key(name)) == logo
+
+    def test_no_logos_while_the_website_is_down(self, api):
+        api.side_effect = requests.ConnectionError
+
+        assert taitan.get_logos() == {}
+        # Not asked again on every request
+        api.reset_mock()
+        taitan.get_logos()
+        api.assert_not_called()

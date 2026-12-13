@@ -51,6 +51,9 @@ def claim_part(profile, cc, scc, bl, amount, on=date(THIS_YEAR, 1, 1)):
 @pytest.fixture
 def gordian(mocker):
     mocker.patch(
+        "budget.api.views.get_logos", return_value={"ada": "https://assets/ada.png"}
+    )
+    mocker.patch(
         "budget.api.views.list_cost_centres_from_gordian",
         return_value=[cost_centre(1, "Ada"), cost_centre(2, "Dive", "project")],
     )
@@ -92,10 +95,12 @@ def test_sums_budgets_and_claimed_amounts_per_cost_centre(api_client, user, gord
     assert ada["income"] == 200
     assert Decimal(ada["amount_uploaded"]) == Decimal("1300")
     assert ada["blown_lines"] == 1
+    assert ada["logo"] == "https://assets/ada.png"
     dive = by_name(response)["Dive"]
     assert dive["type"] == "project"
     assert Decimal(dive["amount_uploaded"]) == 0
     assert dive["blown_lines"] == 0
+    assert dive["logo"] is None
 
 
 def test_counts_claims_on_lines_missing_from_gordian(api_client, user, gordian):

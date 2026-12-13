@@ -21,6 +21,7 @@ from cashflow.gordian import (
     list_cost_centres_from_gordian,
     list_secondary_cost_centres_from_gordian,
 )
+from cashflow.taitan import get_logos, logo_key
 from core.api.utils import AuthenticatedUserMixin
 from core.models import ClaimPart
 
@@ -145,6 +146,7 @@ class _CostCentreTotals:
     income: int = 0
     expense: int = 0
     blown_lines: int = 0
+    logo: str | None = None
     amount_uploaded: Decimal = Decimal(0)
     amount_attested: Decimal = Decimal(0)
     amount_paid: Decimal = Decimal(0)
@@ -155,7 +157,8 @@ class CostCentreSummaryList(APIView, AuthenticatedUserMixin):
 
     `expense` and `income` are the summed GOrdian budgets (expense as a positive
     number). The amounts are summed over every claim part on the cost centre
-    this year, including parts on budget lines no longer on GOrdian.
+    this year, including parts on budget lines no longer on GOrdian. `logo` is
+    the URL of the committee's logo on the section's website, if it has one.
     """
 
     def get(self, request: Request) -> Response:
@@ -163,9 +166,12 @@ class CostCentreSummaryList(APIView, AuthenticatedUserMixin):
         cost_centres = list_cost_centres_from_gordian()
         cc_by_id = {cc.id: cc for cc in cost_centres}
         scc_by_id = {scc.id: scc for scc in list_secondary_cost_centres_from_gordian()}
+        logos = get_logos()
 
         totals = {
-            cc.id: _CostCentreTotals(id=cc.id, name=cc.name, type=cc.type)
+            cc.id: _CostCentreTotals(
+                id=cc.id, name=cc.name, type=cc.type, logo=logos.get(logo_key(cc.name))
+            )
             for cc in cost_centres
         }
 

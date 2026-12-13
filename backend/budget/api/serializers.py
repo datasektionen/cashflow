@@ -7,6 +7,7 @@ from rest_framework.fields import (
     BooleanField,
     ListField,
     DecimalField,
+    URLField,
 )
 from structlog import get_logger
 
@@ -131,3 +132,4 @@ class CostCentreSummarySerializer(serializers.Serializer):
     amount_attested = DecimalField(read_only=True, max_digits=12, decimal_places=2)
     amount_paid = DecimalField(read_only=True, max_digits=12, decimal_places=2)
     blown_lines = IntegerField(read_only=True)
+    logo = URLField(read_only=True, allow_null=True)
