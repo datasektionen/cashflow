@@ -41,8 +41,7 @@
 			if (value === null) url.searchParams.delete(key);
 			else url.searchParams.set(key, value);
 		}
-		url.hash = '';
-		return url;
+		return url.pathname + url.search;
 	}
 
 	const setParams = (change: Record<string, string | null>) =>
@@ -56,10 +55,6 @@
 		ccName = name;
 		setParams({ cc: name });
 	}
-	const hrefFor = (change: Record<string, string | null>) => {
-		const url = urlWith(change);
-		return url.pathname + url.search;
-	};
 
 	// Older links name the cost centre in the hash
 	afterNavigate(() => {
@@ -103,7 +98,7 @@
 	function onOverviewKeydown(e: KeyboardEvent) {
 		if (e.key !== 'Enter' || !list[0]) return;
 		e.preventDefault();
-		goto(hrefFor({ cc: list[0].name }));
+		goto(urlWith({ cc: list[0].name }));
 	}
 
 	const summary = $derived(
@@ -147,7 +142,7 @@
 	<h1 class="mr-auto flex text-3xl leading-none font-bold tracking-tight">
 		<!-- A link back to the overview while a cost centre is open; its arrow slides in -->
 		<a
-			href={selected ? hrefFor({ cc: null }) : undefined}
+			href={selected ? urlWith({ cc: null }) : undefined}
 			class="flex items-center transition-colors [&[href]:hover]:text-muted-foreground"
 		>
 			{#if selected}
@@ -201,7 +196,7 @@
 						{#each items as cc (cc.id)}
 							<li>
 								<a
-									href={hrefFor({ cc: cc.name })}
+									href={urlWith({ cc: cc.name })}
 									class="flex h-full min-h-10 items-center gap-2.5 border border-border bg-card px-3 py-1.5 text-sm font-medium transition-colors hover:border-primary hover:bg-accent hover:text-accent-foreground"
 								>
 									{#if prefs.budgetLogos}

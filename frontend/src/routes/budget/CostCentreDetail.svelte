@@ -37,6 +37,7 @@
 		query = '';
 	});
 	const admin = $derived(hasAdminAccess(user));
+	const PinIcon = $derived(pinned ? PinOff : Pin);
 
 	const num = (v?: string | number | null) => Number(v ?? 0);
 	const budgetOf = (bl: BudgetLine) => Math.abs(num(bl.expense));
@@ -146,13 +147,8 @@
 					</Button>
 				{/if}
 				<Button variant="secondary" size="sm" onclick={ontogglepin}>
-					{#if pinned}
-						<PinOff class="text-muted-foreground" />
-						<span class="max-sm:sr-only">{$_('budget.unpin')}</span>
-					{:else}
-						<Pin class="text-muted-foreground" />
-						<span class="max-sm:sr-only">{$_('budget.pin')}</span>
-					{/if}
+					<PinIcon class="text-muted-foreground" />
+					<span class="max-sm:sr-only">{$_(pinned ? 'budget.unpin' : 'budget.pin')}</span>
 				</Button>
 			</div>
 		</div>
