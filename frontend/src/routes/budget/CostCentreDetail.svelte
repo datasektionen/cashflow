@@ -248,8 +248,11 @@
 			]}
 		>
 			<table class="w-full min-w-[38rem] text-sm tabular-nums">
-				<Table.Header class="sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]">
-					<Table.Row class="border-0 [&>th]:h-8">
+				<!-- The cells stick, not the header: a table's borders scroll away under it -->
+				<Table.Header class="[&_tr]:border-0">
+					<Table.Row
+						class="[&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:h-8 [&>th]:bg-card [&>th]:shadow-[inset_0_-1px_0_var(--border)]"
+					>
 						<Table.Head class="pl-5">{$_('budget_line')}</Table.Head>
 						<Table.Head align="right" class="w-32">{$_('budget.budget')}</Table.Head>
 						<Table.Head align="right" class="w-32">{$_('budget.spent')}</Table.Head>
