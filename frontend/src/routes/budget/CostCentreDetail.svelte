@@ -210,41 +210,37 @@
 				{/each}
 			{/if}
 			{#each groups ?? [] as { scc, total, lines } (scc.id ?? scc.name)}
-				<li>
-					<div class="flex items-baseline justify-between gap-3 bg-muted px-5 py-2.5 font-bold">
-						<span class="min-w-0 wrap-break-word">{scc.name}</span>
-						<span class="text-sm tabular-nums">{@render amount(total.rest, true)}</span>
-					</div>
-					<ul class="divide-y divide-border">
-						{#each lines as bl (bl.id ?? bl.name)}
-							{@const budget = budgetOf(bl)}
-							{@const used = num(bl.amount_uploaded)}
-							<li class="flex flex-col gap-2 px-5 py-3 text-sm">
-								{@render lineName(scc.name, bl)}
-								{@render lineBar(bl, Math.min(order.get(bl) ?? 0, 12) * 40)}
-								<div class="flex items-baseline justify-between gap-3 text-xs tabular-nums">
-									{#if budget > 0}
-										<span class="text-muted-foreground">
-											{formatWholeAmount(used)} / {formatKronor(budget)}
-										</span>
-										<span class={['font-semibold', restTone(budget - used)]}>
-											{$_(budget < used ? 'budget.over' : 'budget.left', {
-												values: { amount: formatKronor(Math.abs(budget - used)) }
-											})}
-										</span>
-									{:else}
-										<span>{@render budgetCell(bl)}</span>
-										{#if used > 0}
-											<span class="text-muted-foreground"
-												>{$_('budget.spent')} {formatKronor(used)}</span
-											>
-										{/if}
-									{/if}
-								</div>
-							</li>
-						{/each}
-					</ul>
+				<li class="flex items-baseline justify-between gap-3 bg-muted px-5 py-2.5 font-bold">
+					<span class="min-w-0 wrap-break-word">{scc.name}</span>
+					<span class="text-sm tabular-nums">{@render amount(total.rest, true)}</span>
 				</li>
+				{#each lines as bl (bl.id ?? bl.name)}
+					{@const budget = budgetOf(bl)}
+					{@const used = num(bl.amount_uploaded)}
+					<li class="flex flex-col gap-2 px-5 py-3 text-sm">
+						{@render lineName(scc.name, bl)}
+						{@render lineBar(bl, Math.min(order.get(bl) ?? 0, 12) * 40)}
+						<div class="flex items-baseline justify-between gap-3 text-xs tabular-nums">
+							{#if budget > 0}
+								<span class="text-muted-foreground">
+									{formatWholeAmount(used)} / {formatKronor(budget)}
+								</span>
+								<span class={['font-semibold', restTone(budget - used)]}>
+									{$_(budget < used ? 'budget.over' : 'budget.left', {
+										values: { amount: formatKronor(Math.abs(budget - used)) }
+									})}
+								</span>
+							{:else}
+								<span>{@render budgetCell(bl)}</span>
+								{#if used > 0}
+									<span class="text-muted-foreground"
+										>{$_('budget.spent')} {formatKronor(used)}</span
+									>
+								{/if}
+							{/if}
+						</div>
+					</li>
+				{/each}
 			{/each}
 		</ul>
 
