@@ -216,7 +216,6 @@ export type CostCentre = {
 	name: string;
 	type: CostCentreType | null;
 	active: boolean;
-	contains_blown?: boolean;
 
 	secondary_cost_centres?: SecondaryCostCentre[];
 };

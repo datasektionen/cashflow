@@ -110,33 +110,14 @@ class SecondaryCostCentreSerializer(serializers.Serializer):
     budget_lines = BudgetLineSerializer(many=True, read_only=True, required=False)
 
 
-class SecondaryCostCentreDetailSerializer(SecondaryCostCentreSerializer):
-    budget_lines = BudgetLineSerializer(many=True, read_only=True)
-
-
 class CostCentreSerializer(serializers.Serializer):
     id = IntegerField(read_only=True)
     name = CharField(read_only=True)
     type = CharField(read_only=True)
     active = BooleanField(read_only=True)
 
-    # Whether the cost centre contains a blown budget line
-    contains_blown = BooleanField(read_only=True, required=False)
-
     secondary_cost_centres = SecondaryCostCentreSerializer(
         many=True, read_only=True, required=False
-    )
-
-
-class CostCentreListQuerySerializer(serializers.Serializer):
-    """Query parameters accepted by the cost centre list endpoint."""
-
-    contains_blown = BooleanField(
-        required=False,
-        help_text=(
-            "Only return cost centres that do (`true`) or do not (`false`) "
-            "contain a budget line whose uploaded amount exceeds its budget."
-        ),
     )
 
 
