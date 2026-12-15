@@ -8,7 +8,6 @@ from django.db.models.aggregates import Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
-from rest_framework.generics import GenericAPIView
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -18,12 +17,6 @@ from budget.api.serializers import (
     BudgetYearQuerySerializer,
     CostCentreSerializer,
     CostCentreSummarySerializer,
-    SecondaryCostCentreSerializer,
-)
-from cashflow.api.filters import (
-    apply_budget_line_filter,
-    apply_cost_centre_filter,
-    apply_secondary_cost_centre_filter,
 )
 from cashflow.gordian import (
     list_budget_lines_from_gordian,
@@ -32,72 +25,6 @@ from cashflow.gordian import (
 )
 from core.api.utils import AuthenticatedUserMixin
 from core.models import ClaimPart
-
-
-class CostCentreList(GenericAPIView):
-    """List cost centres from GOrdian.
-
-    Returns every cost centre currently registered on GOrdian (`active: true`),
-    followed by any cost centre referenced on an existing expense or invoice
-    that is no longer on GOrdian (`active: false`, `id`/`type` null), sorted
-    alphabetically. Pass the `name` query parameter to filter the result to
-    cost centres with that exact name.
-    """
-
-    def get_serializer_class(self):
-        return CostCentreSerializer
-
-    def get(self, request):
-
-        name = request.query_params.get("name")
-
-        gordian_ccs = list_cost_centres_from_gordian()
-        blown_ccs = _blown_cost_centres()
-
-        if name is not None:
-            result = [
-                {
-                    **cc.model_dump(),
-                    "active": True,
-                    "contains_blown": _normalise(cc.name) in blown_ccs,
-                }
-                for cc in gordian_ccs
-                if cc.name == name
-            ]
-        else:
-            active_names = {cc.name for cc in gordian_ccs}
-            active = [
-                {
-                    **cc.model_dump(),
-                    "active": True,
-                    "contains_blown": _normalise(cc.name) in blown_ccs,
-                }
-                for cc in gordian_ccs
-            ]
-
-            ccs = ClaimPart.objects.values_list("cost_centre", flat=True).distinct()
-            inactive_names = {
-                cc_name for cc_name in ccs if cc_name and cc_name not in active_names
-            }
-            inactive = [
-                {
-                    "id": None,
-                    "name": cc_name,
-                    "type": None,
-                    "active": False,
-                }
-                for cc_name in sorted(inactive_names)
-            ]
-
-            result = active + inactive
-            result = apply_cost_centre_filter(result, request.query_params)
-
-        page = self.paginate_queryset(result)
-        if page is not None:
-            serializer = CostCentreSerializer(page, many=True)
-            return self.get_paginated_response(serializer.data)
-
-        return Response(CostCentreSerializer(result, many=True).data)
 
 
 class CostCentreTree(APIView):
@@ -140,107 +67,6 @@ class CostCentreTree(APIView):
         ]
 
         return Response(CostCentreSerializer(active + inactive, many=True).data)
-
-
-class SecondaryCostCentreList(GenericAPIView):
-    """List secondary cost centres from GOrdian.
-
-    Returns every secondary cost centre currently registered on GOrdian
-    (`active: true`), followed by any secondary cost centre referenced on an
-    existing expense or invoice that is no longer on GOrdian (`active: false`,
-    `id`/`cost_centre_id` null), sorted alphabetically. Pass the
-    `costcentre_id` query parameter to restrict the result to children of a
-    specific cost centre.
-    """
-
-    def get_serializer_class(self):
-        return SecondaryCostCentreSerializer
-
-    def get(self, request):
-
-        costcentre_id = request.query_params.get("costcentre_id")
-        if costcentre_id is not None:
-            result = [
-                {**scc.model_dump(), "active": True}
-                for scc in list_secondary_cost_centres_from_gordian()
-                if scc.cc_id == int(costcentre_id)
-            ]
-        else:
-            gordian_sccs = list_secondary_cost_centres_from_gordian()
-            active_names = {scc.name for scc in gordian_sccs}
-            active = [{**scc.model_dump(), "active": True} for scc in gordian_sccs]
-
-            sccs = ClaimPart.objects.values_list(
-                "secondary_cost_centre", flat=True
-            ).distinct()
-            inactive_names = {
-                scc_name
-                for scc_name in sccs
-                if scc_name and scc_name not in active_names
-            }
-            inactive = [
-                {"id": None, "name": scc_name, "cc_id": None, "active": False}
-                for scc_name in sorted(inactive_names)
-            ]
-
-            result = active + inactive
-            result = apply_secondary_cost_centre_filter(result, request.query_params)
-
-        page = self.paginate_queryset(result)
-        if page is not None:
-            serializer = SecondaryCostCentreSerializer(page, many=True)
-            return self.get_paginated_response(serializer.data)
-
-        return Response(SecondaryCostCentreSerializer(result, many=True).data)
-
-
-class BudgetLineList(GenericAPIView):
-    """List budget lines from GOrdian.
-
-    Returns every budget line currently registered on GOrdian (`active: true`),
-    followed by any budget line referenced on an existing expense or invoice
-    that is no longer on GOrdian (`active: false`, other fields null), sorted
-    alphabetically. Pass the `secondary_cost_centre` query parameter to
-    restrict the result to budget lines belonging to a specific secondary
-    cost centre.
-    """
-
-    def get_serializer_class(self):
-        return BudgetLineSerializer
-
-    def get(self, request):
-
-        gordian_bls = list_budget_lines_from_gordian()
-        active_names = {bl.name for bl in gordian_bls}
-        active = [{**bl.model_dump(), "active": True} for bl in gordian_bls]
-
-        bls = ClaimPart.objects.values_list("budget_line", flat=True).distinct()
-        inactive_names = {
-            bl_name for bl_name in bls if bl_name and bl_name not in active_names
-        }
-        inactive = [
-            {
-                "id": None,
-                "name": bl_name,
-                "scc_id": None,
-                "account": None,
-                "income": None,
-                "expense": None,
-                "comment": None,
-                "active": False,
-            }
-            for bl_name in sorted(inactive_names)
-        ]
-
-        result = active + inactive
-        result = apply_budget_line_filter(result, request.query_params)
-
-        page = self.paginate_queryset(result)
-        if page is not None:
-            serializer = BudgetLineSerializer(page, many=True)
-            return self.get_paginated_response(serializer.data)
-
-        return Response(BudgetLineSerializer(result, many=True).data)
 
 
 _AMOUNT_FIELDS = ("uploaded", "attested", "paid")
@@ -310,33 +136,6 @@ def _amounts_by_line(year: int) -> dict[tuple[str, str, str], dict[str, Decimal]
         entry["paid"] += row["paid"] or Decimal(0)
 
     return totals
-
-
-def _blown_cost_centres(year: int | None = None) -> set[str]:
-    year = year or timezone.localdate().year
-    bl_totals = _amounts_by_line(year)
-
-    scc_by_id = {scc.id: scc for scc in list_secondary_cost_centres_from_gordian()}
-    cc_name_by_id = {cc.id: cc.name for cc in list_cost_centres_from_gordian()}
-
-    # We need to convert from GOrdian budget lines (using IDs), to Cashflow's
-    # <cc name>/<scc name>/<bl name>
-    budget_by_line: dict[tuple[str, str, str], int] = {}
-    for bl in list_budget_lines_from_gordian():
-        scc = scc_by_id.get(bl.scc_id)
-        if scc is None:
-            continue
-        cc_name = cc_name_by_id.get(scc.cc_id)
-        if cc_name is None:
-            continue
-        budget_by_line[_line_key(cc_name, scc.name, bl.name)] = bl.expense
-
-    blown: set[str] = set()
-    for key, amounts in bl_totals.items():
-        budget = budget_by_line.get(key)
-        if budget is not None and _is_blown(budget, amounts["uploaded"]):
-            blown.add(key[0])
-    return blown
 
 
 @dataclass

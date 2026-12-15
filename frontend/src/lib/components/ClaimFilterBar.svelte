@@ -48,12 +48,7 @@
 	import TextInput from '#lib/components/TextInput.svelte';
 	import type { ComboboxColumn } from '#lib/components/AdvancedCombobox.svelte';
 	import AdvancedCombobox from '#lib/components/AdvancedCombobox.svelte';
-	import type {
-		BudgetLine,
-		CostCentre,
-		SecondaryCostCentre,
-		VoucherSeries
-	} from '#lib/api/types.ts';
+	import type { CostCentre, VoucherSeries } from '#lib/api/types.ts';
 	import { budget } from '#lib/stores/budget.ts';
 	import { error } from '#lib/stores/alerts.ts';
 	import { Button, Checkbox, Combobox } from '#lib/components/ui/index.ts';
@@ -75,13 +70,17 @@
 	let showAllFilters: boolean = $state(false);
 
 	let costCentres: CostCentre[] = $state([]);
-	let secondaryCostCentres: SecondaryCostCentre[] = $state([]);
-	let budgetLines: BudgetLine[] = $state([]);
+	const secondaryCostCentres = $derived(
+		costCentres.find((cc) => cc.name === filterValue('cost_centre'))?.secondary_cost_centres ?? []
+	);
+	const budgetLines = $derived(
+		secondaryCostCentres.find((scc) => scc.name === filterValue('secondary_cost_centre'))
+			?.budget_lines ?? []
+	);
 
 	let voucherSeries: VoucherSeries[] = $state([]);
 
-	// The fallback budget line list spans all secondary cost centres, so names can repeat
-	const names = (items: { name: string }[]) => [...new Set(items.map((it) => it.name))];
+	const names = (items: { name: string }[]) => items.map((it) => it.name);
 
 	onMount(async () => {
 		const loadingVoucherSeries = loadVoucherSeries().catch((err) => {
@@ -91,12 +90,6 @@
 		});
 
 		costCentres = await budget.costCentres();
-		secondaryCostCentres =
-			costCentres.find((cc) => cc.name === filterValue('cost_centre'))?.secondary_cost_centres ??
-			[];
-		budgetLines =
-			secondaryCostCentres.find((scc) => scc.name === filterValue('secondary_cost_centre'))
-				?.budget_lines ?? [];
 
 		voucherSeries = await loadingVoucherSeries;
 	});
@@ -179,29 +172,17 @@
 			for (const key of visibleTristateKeys()) params.set(key, 'none');
 		});
 
-	async function setFilter(
+	const setFilter = (
 		key: (typeof filterKeys)[number] | (typeof TRISTATE_KEYS)[number] | 'q',
 		value: string
-	) {
-		if (key === 'cost_centre') {
-			secondaryCostCentres =
-				costCentres.find((cc) => cc.name === value)?.secondary_cost_centres ?? [];
-			budgetLines = [];
-		} else if (key === 'secondary_cost_centre') {
-			const secondaryCostCentre = secondaryCostCentres.find((scc) => scc.name === value);
-			budgetLines =
-				secondaryCostCentre?.budget_lines ??
-				(await api.budget.listBudgetLines(1, 100).then((res) => res.data));
-		}
-
-		await navigate((params) => {
+	) =>
+		navigate((params) => {
 			if (value) params.set(key, value);
 			else params.delete(key);
 			// Clear the filters below the changed one
 			if (key === 'cost_centre') params.delete('secondary_cost_centre');
 			if (key === 'cost_centre' || key === 'secondary_cost_centre') params.delete('budget_line');
 		});
-	}
 
 	let queryTimeout: ReturnType<typeof setTimeout>;
 
