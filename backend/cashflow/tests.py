@@ -314,3 +314,12 @@ class TestGordianBudget:
         with raises(ValueError):
             gordian.get_budget()
         assert cache.get(gordian.BUDGET_CACHE_KEY) is None
+
+    def test_stale_budget_is_refreshed_in_the_background(self, api, settings):
+        gordian.get_budget()
+        settings.GORDIAN_COST_CENTER_CACHE_TIMEOUT = -1
+        api.reset_mock()
+
+        assert gordian.list_cost_centres_from_gordian()[0].name == "Ada"
+        with gordian._fetching:  # Held until the refresh is done
+            api.assert_called()
