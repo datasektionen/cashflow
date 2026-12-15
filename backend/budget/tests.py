@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from cashflow.gordian import GBudgetLine, GCostCenter, GSecondaryCostCenter
@@ -10,6 +11,7 @@ from core.models import Claim, ClaimPart
 from expenses.models import ExpenseData
 
 URL = "/api/cost-centres/summary/"
+THIS_YEAR = timezone.localdate().year
 
 
 def cost_centre(id, name, type="committee"):
@@ -34,7 +36,7 @@ def line(id, scc_id, name, expense, income=0):
     )
 
 
-def claim_part(profile, cc, scc, bl, amount, on=date(2026, 3, 1)):
+def claim_part(profile, cc, scc, bl, amount, on=date(THIS_YEAR, 1, 1)):
     data = ExpenseData.objects.create(expense_date=on)
     claim = Claim.objects.create(owner=profile, description="x", expense_data=data)
     return ClaimPart.objects.create(
@@ -49,19 +51,28 @@ def claim_part(profile, cc, scc, bl, amount, on=date(2026, 3, 1)):
 @pytest.fixture
 def gordian(mocker):
     mocker.patch(
+        "budget.api.views.get_logos", return_value={"ada": "https://assets/ada.png"}
+    )
+    mocker.patch(
         "budget.api.views.list_cost_centres_from_gordian",
         return_value=[cost_centre(1, "Ada"), cost_centre(2, "Dive", "project")],
     )
+    secondaries = [secondary(10, 1, "Allmänt"), secondary(20, 2, "Fest")]
+    lines = [
+        line(100, 10, "Mat", -1000, income=200),
+        line(101, 10, "Pynt", -500),
+        line(200, 20, "Hyra", -3000, income=4000),
+    ]
     mocker.patch(
         "budget.api.views.list_secondary_cost_centres_from_gordian",
-        return_value=[secondary(10, 1, "Allmänt"), secondary(20, 2, "Fest")],
+        side_effect=lambda cost_center=None: [
+            scc for scc in secondaries if cost_center in (None, scc.cc_id)
+        ],
     )
     mocker.patch(
         "budget.api.views.list_budget_lines_from_gordian",
-        return_value=[
-            line(100, 10, "Mat", -1000, income=200),
-            line(101, 10, "Pynt", -500),
-            line(200, 20, "Hyra", -3000, income=4000),
+        side_effect=lambda secondary_cost_center=None: [
+            bl for bl in lines if secondary_cost_center in (None, bl.scc_id)
         ],
     )
 
@@ -74,9 +85,9 @@ def test_sums_budgets_and_claimed_amounts_per_cost_centre(api_client, user, gord
     profile = ProfileFactory(user=user)
     claim_part(profile, "Ada", "Allmänt", "Mat", "1200")
     claim_part(profile, "ada", "Allmänt", "Pynt", "100")
-    claim_part(profile, "Ada", "Allmänt", "Mat", "50", on=date(2025, 12, 31))
+    claim_part(profile, "Ada", "Allmänt", "Mat", "50", on=date(THIS_YEAR - 1, 12, 31))
 
-    response = api_client.get(URL, {"year": 2026})
+    response = api_client.get(URL)
 
     assert response.status_code == 200
     ada = by_name(response)["Ada"]
@@ -93,18 +104,24 @@ def test_sums_budgets_and_claimed_amounts_per_cost_centre(api_client, user, gord
 def test_counts_claims_on_lines_missing_from_gordian(api_client, user, gordian):
     claim_part(ProfileFactory(user=user), "Dive", "Gammalt", "Borttagen", "75")
 
-    response = api_client.get(URL, {"year": 2026})
+    response = api_client.get(URL)
 
     assert Decimal(by_name(response)["Dive"]["amount_uploaded"]) == Decimal("75")
 
 
-def test_rejects_invalid_year(api_client, gordian):
-    assert api_client.get(URL, {"year": "abc"}).status_code == 400
+def test_detail_lists_claimed_lines_missing_from_gordian(api_client, user, gordian):
+    profile = ProfileFactory(user=user)
+    claim_part(profile, "Dive", "fest", "Gammal hyra", "50")
+    claim_part(profile, "Dive", "Gammalt", "Borttagen", "75")
 
+    response = api_client.get("/api/cost-centres/2/")
 
-def test_detail_rejects_invalid_year(api_client, gordian):
-    response = api_client.get("/api/cost-centres/1/", {"year": "2.5"})
-    assert response.status_code == 400
+    sccs = {scc["name"]: scc for scc in response.data["secondary_cost_centres"]}
+    assert sccs.keys() == {"Fest", "Gammalt"}
+    [missing] = [bl for bl in sccs["Fest"]["budget_lines"] if not bl["active"]]
+    assert missing["name"] == "Gammal hyra"
+    assert Decimal(missing["amount_uploaded"]) == Decimal("50")
+    assert sccs["Gammalt"]["active"] is False
 
 
 def test_requires_authentication(db, gordian):

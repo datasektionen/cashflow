@@ -259,20 +259,11 @@ class TestGordianParsing:
     def test_account_formats(self, account, expected):
         assert gordian.validate_account(account) == expected
 
-    def test_names_are_trimmed(self):
-        scc = gordian.GSecondaryCostCenter(
-            SecondaryCostCentreID=1, CostCentreID=1, SecondaryCostCentreName="INDA "
-        )
-        assert scc.name == "INDA"
-
 
 class TestGordianBudget:
-    @fixture(autouse=True)
-    def empty_cache(self):
-        cache.delete(gordian.BUDGET_CACHE_KEY)
-
     @fixture
     def api(self, mocker):
+        cache.delete(gordian.BUDGET_CACHE_KEY)
         responses = {
             "CostCentres": [
                 {"CostCentreID": 1, "CostCentreName": "Ada", "CostCentreType": "other"}
@@ -316,13 +307,6 @@ class TestGordianBudget:
         assert gordian.list_budget_lines_from_gordian(11) == []
         assert len(gordian.list_secondary_cost_centres_from_gordian(1)) == 2
 
-    def test_cached_budget_is_used_without_fetching(self, api):
-        gordian.get_budget()
-        api.reset_mock()
-
-        assert gordian.list_cost_centres_from_gordian()[0].name == "Ada"
-        api.assert_not_called()
-
     def test_empty_budget_is_not_cached(self, api):
         api.side_effect = None
         api.return_value.text = "[]"
@@ -330,3 +314,12 @@ class TestGordianBudget:
         with raises(ValueError):
             gordian.get_budget()
         assert cache.get(gordian.BUDGET_CACHE_KEY) is None
+
+    def test_stale_budget_is_refreshed_in_the_background(self, api, settings):
+        gordian.get_budget()
+        settings.GORDIAN_COST_CENTER_CACHE_TIMEOUT = -1
+        api.reset_mock()
+
+        assert gordian.list_cost_centres_from_gordian()[0].name == "Ada"
+        with gordian._fetching:  # Held until the refresh is done
+            api.assert_called()

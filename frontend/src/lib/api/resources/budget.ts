@@ -13,11 +13,11 @@ export class BudgetAPI {
 		return this.apiClient.get<BudgetLine>(`/budget-lines/${id}/`);
 	}
 
-	retrieveCostCentre(id: number, year?: number): Promise<CostCentre> {
-		return this.apiClient.get<CostCentre>(`/cost-centres/${id}`, year ? { year } : undefined);
+	retrieveCostCentre(id: number): Promise<CostCentre> {
+		return this.apiClient.get<CostCentre>(`/cost-centres/${id}/`);
 	}
 
-	summary(year: number): Promise<CostCentreSummary[]> {
-		return this.apiClient.get<CostCentreSummary[]>('/cost-centres/summary/', { year });
+	summary(): Promise<CostCentreSummary[]> {
+		return this.apiClient.get<CostCentreSummary[]>('/cost-centres/summary/');
 	}
 }

@@ -209,6 +209,8 @@ export type CostCentreSummary = {
 	amount_attested: string;
 	amount_paid: string;
 	blown_lines: number;
+	// On the section's website, if it has one
+	logo: string | null;
 };
 
 export type CostCentre = {

@@ -4,6 +4,8 @@ https://github.com/datasektionen/gordian
 """
 
 import re
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from itertools import chain
@@ -103,20 +105,48 @@ class Budget:
 # ======================
 
 
-def get_budget(force_refresh: bool = False) -> Budget:
+def get_budget() -> Budget:
     """Returns GOrdian's whole budget.
 
-    Cached for GORDIAN_COST_CENTER_CACHE_TIMEOUT hours.
-    :param force_refresh: Forces fetching from the API, bypassing the cache
+    Once older than GORDIAN_COST_CENTER_CACHE_TIMEOUT hours, the cached budget is
+    still returned while a new one is fetched in the background.
     """
-    budget = None if force_refresh else cache.get(BUDGET_CACHE_KEY)
-    if budget is None:
-        budget = _fetch_budget()
-        cache.set(
-            BUDGET_CACHE_KEY,
-            budget,
-            timeout=settings.GORDIAN_COST_CENTER_CACHE_TIMEOUT * 60 * 60,
-        )
+    cached = cache.get(BUDGET_CACHE_KEY)
+    if cached is None:
+        # Requests that find nothing cached share one fetch
+        with _fetching:
+            cached = cache.get(BUDGET_CACHE_KEY)
+            if cached is None:
+                return _refresh_budget()
+    budget, fetched_at = cached
+    if time.time() - fetched_at > settings.GORDIAN_COST_CENTER_CACHE_TIMEOUT * 60 * 60:
+        refresh_budget_in_background()
+    return budget
+
+
+def refresh_budget_in_background() -> None:
+    """Fetches the budget in a background thread, unless a fetch is already running."""
+    if not _fetching.acquire(blocking=False):
+        return
+
+    def refresh() -> None:
+        try:
+            _refresh_budget()
+        except Exception:
+            logger.exception("could not refresh the gordian budget")
+        finally:
+            _fetching.release()
+
+    threading.Thread(target=refresh, daemon=True).start()
+
+
+_fetching = threading.Lock()
+
+
+def _refresh_budget() -> Budget:
+    budget = _fetch_budget()
+    # Never expires, get_budget refreshes it once it is stale
+    cache.set(BUDGET_CACHE_KEY, (budget, time.time()), timeout=None)
     return budget
 
 

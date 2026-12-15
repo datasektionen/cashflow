@@ -145,7 +145,7 @@
 		{#each parts as part}
 			<li class="flex flex-col gap-2 px-4 py-3">
 				<div class="flex items-start justify-between gap-3">
-					<a href="/budget/#{part.cost_centre}" class="min-w-0 text-sm">
+					<a href="/budget?cc={encodeURIComponent(part.cost_centre)}" class="min-w-0 text-sm">
 						<span class="font-medium">{part.cost_centre}</span>
 						<span class="block text-xs text-muted-foreground">
 							{part.secondary_cost_centre} › {part.budget_line}
@@ -184,7 +184,7 @@
 						{#each [part.cost_centre, part.secondary_cost_centre] as name, i (i)}
 							<Table.Cell>
 								<a
-									href="/budget/#{part.cost_centre}"
+									href="/budget?cc={encodeURIComponent(part.cost_centre)}"
 									class="wrap-break-word underline-offset-4 hover:underline"
 								>
 									{name}
@@ -194,7 +194,7 @@
 						<Table.Cell>
 							<span class="flex items-center gap-2">
 								<a
-									href="/budget/#{part.cost_centre}"
+									href="/budget?cc={encodeURIComponent(part.cost_centre)}"
 									class="min-w-0 wrap-break-word underline-offset-4 hover:underline"
 								>
 									{part.budget_line}
