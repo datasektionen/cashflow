@@ -6,11 +6,10 @@ from decimal import Decimal
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.cache import cache
-from pydantic import ValidationError
 from rapidfuzz import process
 from structlog import get_logger
 
-from cashflow import dauth, gordian
+from cashflow import dauth
 from core.models import ClaimPart
 from fortnox.api_client.models import Account, CostCenter
 from fortnox.django import FortnoxRequest
@@ -95,47 +94,6 @@ def list_active_cost_centers(
         timeout=settings.FORTNOX_COST_CENTER_CACHE_TIMEOUT * 60,
     )
     return cost_centers
-
-
-def fortnox_account_for_part(request: FortnoxRequest, part) -> Account | None:
-    """Retrieves the Fortnox account that the part should be accounted on, based on GOrdian."""
-    active_accounts = list_active_accounts(request)
-    account_by_number = {a.Number: a for a in active_accounts}
-
-    try:
-        number = gordian.retrieve_account_from_gordian(part)[0]
-    except ValidationError:
-        # The GOrdian feed itself failed to parse (e.g. a schema change). This is
-        # systemic — it breaks account resolution for *every* part, not just this
-        # one — so log it loudly with the traceback rather than as a per-part miss.
-        logger.exception(
-            "failed to parse gordian response while resolving account",
-            part=part,
-        )
-        return None
-    except IndexError, ValueError:
-        # IndexError: budget line resolved but has no account.
-        # ValueError: cost centre / secondary / budget line no longer exists on GOrdian.
-        logger.error(
-            "failed to resolve account from gordian",
-            part=part,
-            cost_center=part.cost_centre,
-            secondary_cost_center=part.secondary_cost_centre,
-            budget_line=part.budget_line,
-        )
-        return None
-    account = account_by_number.get(number)
-    if account is None:
-        logger.error(
-            "account number from gordian not found in fortnox active accounts",
-            account_number=number,
-            cost_center=part.cost_centre,
-            secondary_cost_center=part.secondary_cost_centre,
-            budget_line=part.budget_line,
-        )
-        return None
-    logger.debug("resolved account number", account_number=account.Number)
-    return account
 
 
 def fortnox_cost_center_for_part(

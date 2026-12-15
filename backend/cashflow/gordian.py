@@ -105,18 +105,17 @@ class Budget:
 # ======================
 
 
-def get_budget(force_refresh: bool = False) -> Budget:
+def get_budget() -> Budget:
     """Returns GOrdian's whole budget.
 
     Once older than GORDIAN_COST_CENTER_CACHE_TIMEOUT hours, the cached budget is
     still returned while a new one is fetched in the background.
-    :param force_refresh: Forces fetching from the API, bypassing the cache
     """
-    cached = None if force_refresh else cache.get(BUDGET_CACHE_KEY)
+    cached = cache.get(BUDGET_CACHE_KEY)
     if cached is None:
         # Requests that find nothing cached share one fetch
         with _fetching:
-            cached = None if force_refresh else cache.get(BUDGET_CACHE_KEY)
+            cached = cache.get(BUDGET_CACHE_KEY)
             if cached is None:
                 return _refresh_budget()
     budget, fetched_at = cached
