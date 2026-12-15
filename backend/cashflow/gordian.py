@@ -4,12 +4,15 @@ https://github.com/datasektionen/gordian
 """
 
 import re
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from itertools import chain
 from typing import Annotated, Any, Literal
 
 import requests
 from django.conf import settings
 from django.core.cache import cache
-from pydantic import BaseModel, BeforeValidator, Field, TypeAdapter
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, TypeAdapter
 from requests import Response
 from structlog import get_logger
 from structlog.contextvars import bind_contextvars
@@ -28,7 +31,12 @@ def validate_cost_centre_type(value: Any) -> Any:
     return value
 
 
-class GCostCenter(BaseModel):
+class GordianModel(BaseModel):
+    # Some names on GOrdian end with a space, which claims don't keep
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+
+class GCostCenter(GordianModel):
     id: int = Field(alias="CostCentreID")
     name: str = Field(alias="CostCentreName")
     type: Annotated[
@@ -37,7 +45,7 @@ class GCostCenter(BaseModel):
     ] = Field(alias="CostCentreType")
 
 
-class GSecondaryCostCenter(BaseModel):
+class GSecondaryCostCenter(GordianModel):
     id: int = Field(alias="SecondaryCostCentreID")
     cc_id: int = Field(alias="CostCentreID")
     name: str = Field(alias="SecondaryCostCentreName")
@@ -54,27 +62,15 @@ def validate_account(value: Any) -> list[int]:
         return [int(x) for x in value]
     elif not isinstance(value, str):
         raise TypeError(f"Expected a list of ints or a string, got {type(value)}")
-    try:
-        patterns = [r"^\d{4}(, \d{4})*$", r"^\d{4}-\d{4}$", r"^$"]
-        try:
-            match _match_regex(value, patterns):
-                case r"^\d{4}(, \d{4})*$":  # (1) or (2)
-                    return [int(a) for a in value.split(",")]
-                case r"^\d{4}-\d{4}$":  # (3)
-                    return list(range(int(value[0:4]), int(value[5:9])))
-                case r"^$":  # (4)
-                    return []
-                case _:
-                    raise ValueError(
-                        "Unknown error when pattern matching account format"
-                    )  # TODO: Temporary fix for erronous accounts on GOrdian
-        except ValueError:
-            return []
-    except ValueError as e:
-        raise ValueError(f"Invalid account format: {value}") from e
+    if re.fullmatch(r"\d{4}(, \d{4})*", value):  # (1) or (2)
+        return [int(a) for a in value.split(",")]
+    if bounds := re.fullmatch(r"(\d{4})-(\d{4})", value):  # (3)
+        return list(range(int(bounds[1]), int(bounds[2]) + 1))
+    # (4), or a malformed account on GOrdian
+    return []
 
 
-class GBudgetLine(BaseModel):
+class GBudgetLine(GordianModel):
     id: int = Field(alias="BudgetLineID")
     scc_id: int = Field(alias="SecondaryCostCentreID")
     name: str = Field(alias="BudgetLineName")
@@ -92,11 +88,14 @@ CC_LIST = TypeAdapter(list[GCostCenter])
 SCC_LIST = TypeAdapter(list[GSecondaryCostCenter])
 BL_LIST = TypeAdapter(list[GBudgetLine])
 
-# Caching
-# These determine which key is used to look up all stored cost center etc. IDs currently in the cache
-COST_CENTER_SEARCH_KEYS = "gordian:cost_center:search_keys"
-SND_COST_CENTER_SEARCH_KEYS = "gordian:secondary_cost_center:search_keys"
-BUDGET_LINE_SEARCH_KEYS = "gordian:budget_line:search_keys"
+BUDGET_CACHE_KEY = "gordian:budget"
+
+
+@dataclass(frozen=True)
+class Budget:
+    cost_centres: list[GCostCenter]
+    secondary_cost_centres: list[GSecondaryCostCenter]
+    budget_lines: list[GBudgetLine]
 
 
 # ======================
@@ -104,163 +103,50 @@ BUDGET_LINE_SEARCH_KEYS = "gordian:budget_line:search_keys"
 # ======================
 
 
-def list_cost_centres_from_gordian(force_refresh: bool = False) -> list[GCostCenter]:
-    """Lists all cost centers on GOrdian.
+def get_budget(force_refresh: bool = False) -> Budget:
+    """Returns GOrdian's whole budget.
 
-    Caches responses by default, the timeout is configurable using GORDIAN_COST_CENTER_CACHE_TIMEOUT.
+    Cached for GORDIAN_COST_CENTER_CACHE_TIMEOUT hours.
     :param force_refresh: Forces fetching from the API, bypassing the cache
-    :return: A list of cost centers using the GCostCenter data-class.
     """
-
-    if not force_refresh:
-        keys = cache.get(COST_CENTER_SEARCH_KEYS, [])
-        cost_centers = CC_LIST.validate_python(
-            cache.get_many(keys).values(), by_name=True
+    budget = None if force_refresh else cache.get(BUDGET_CACHE_KEY)
+    if budget is None:
+        budget = _fetch_budget()
+        cache.set(
+            BUDGET_CACHE_KEY,
+            budget,
+            timeout=settings.GORDIAN_COST_CENTER_CACHE_TIMEOUT * 60 * 60,
         )
-        if len(cost_centers) != 0:
-            return cost_centers
+    return budget
 
-    response = _get(f"{settings.BUDGET_URL}/api/CostCentres")
-    cost_centers = CC_LIST.validate_json(response.text)
-    cache.set(
-        COST_CENTER_SEARCH_KEYS,
-        [_cost_center_key(cc) for cc in cost_centers],
-        timeout=settings.GORDIAN_COST_CENTER_CACHE_TIMEOUT * 60 * 60,
-    )
-    cache.set_many(
-        {_cost_center_key(cc): cc.model_dump() for cc in cost_centers},
-        timeout=settings.GORDIAN_COST_CENTER_CACHE_TIMEOUT * 60 * 60,
-    )
-    return cost_centers
+
+def list_cost_centres_from_gordian() -> list[GCostCenter]:
+    """Lists all cost centers on GOrdian."""
+    return get_budget().cost_centres
 
 
 def list_secondary_cost_centres_from_gordian(
-    cost_center: int | GCostCenter | None = None, force_refresh: bool = False
+    cost_center: int | GCostCenter | None = None,
 ) -> list[GSecondaryCostCenter]:
+    secondary_cost_centers = get_budget().secondary_cost_centres
+    if cost_center is None:
+        return secondary_cost_centers
     cc_id = cost_center.id if isinstance(cost_center, GCostCenter) else cost_center
-
-    if not force_refresh:
-        keys = cache.get(SND_COST_CENTER_SEARCH_KEYS, None)
-        if keys is None and cost_center is not None:
-            keys = cache.get(f"{SND_COST_CENTER_SEARCH_KEYS}:{cc_id}", None)
-        if keys is not None:
-            secondary_cost_centers = SCC_LIST.validate_python(
-                cache.get_many(keys).values(), by_name=True
-            )
-            if cost_center is not None:
-                return [scc for scc in secondary_cost_centers if scc.cc_id == cc_id]
-            return secondary_cost_centers
-
-    if cost_center is not None:
-        response = _get(
-            f"{settings.BUDGET_URL}/api/SecondaryCostCentres",
-            params={"id": cc_id},
-        )
-        secondary_cost_centers = SCC_LIST.validate_json(response.text)
-
-        # (!) We don't want to overwrite the existing search keys -> store cc specific keys separately
-        cache.set(
-            f"{SND_COST_CENTER_SEARCH_KEYS}:{cc_id}",
-            [_snd_cost_center_key(scc) for scc in secondary_cost_centers],
-            timeout=settings.GORDIAN_COST_CENTER_CACHE_TIMEOUT * 60 * 60,
-        )
-        cache.set_many(
-            {
-                _snd_cost_center_key(scc): scc.model_dump()
-                for scc in secondary_cost_centers
-            },
-            timeout=settings.GORDIAN_COST_CENTER_CACHE_TIMEOUT * 60 * 60,
-        )
-
-    else:
-        # List all secondary cost centers
-        cost_centers = list_cost_centres_from_gordian(force_refresh=force_refresh)
-
-        secondary_cost_centers = []
-        for cc in cost_centers:
-            response = _get(
-                f"{settings.BUDGET_URL}/api/SecondaryCostCentres",
-                params={"id": cc.id},
-            )
-            secondary_cost_centers += SCC_LIST.validate_json(response.text)
-
-        cache.set(
-            SND_COST_CENTER_SEARCH_KEYS,
-            [_snd_cost_center_key(scc) for scc in secondary_cost_centers],
-            timeout=settings.GORDIAN_COST_CENTER_CACHE_TIMEOUT * 60 * 60,
-        )
-        cache.set_many(
-            {
-                _snd_cost_center_key(scc): scc.model_dump()
-                for scc in secondary_cost_centers
-            },
-            timeout=settings.GORDIAN_COST_CENTER_CACHE_TIMEOUT * 60 * 60,
-        )
-
-    return secondary_cost_centers
+    return [scc for scc in secondary_cost_centers if scc.cc_id == cc_id]
 
 
 def list_budget_lines_from_gordian(
     secondary_cost_center: int | GSecondaryCostCenter | None = None,
-    force_refresh: bool = False,
 ) -> list[GBudgetLine]:
+    budget_lines = get_budget().budget_lines
+    if secondary_cost_center is None:
+        return budget_lines
     scc_id = (
         secondary_cost_center.id
         if isinstance(secondary_cost_center, GSecondaryCostCenter)
         else secondary_cost_center
     )
-    if not force_refresh:
-        keys = cache.get(BUDGET_LINE_SEARCH_KEYS, None)
-        if keys is None and secondary_cost_center is not None:
-            keys = cache.get(f"{BUDGET_LINE_SEARCH_KEYS}:{scc_id}", None)
-        if keys is not None:
-            budget_lines = BL_LIST.validate_python(
-                cache.get_many(keys).values(), by_name=True
-            )
-            if secondary_cost_center is not None:
-                return [bl for bl in budget_lines if bl.scc_id == scc_id]
-            return budget_lines
-
-    if secondary_cost_center is not None:
-        response = _get(f"{settings.BUDGET_URL}/api/BudgetLines", params={"id": scc_id})
-        budget_lines = BL_LIST.validate_json(response.text)
-
-        cache.set(
-            f"{BUDGET_LINE_SEARCH_KEYS}:{scc_id}",
-            [_budget_line_key(bl) for bl in budget_lines],
-            timeout=settings.GORDIAN_COST_CENTER_CACHE_TIMEOUT * 60 * 60,
-        )
-        cache.set_many(
-            {_budget_line_key(bl): bl.model_dump() for bl in budget_lines},
-            timeout=settings.GORDIAN_COST_CENTER_CACHE_TIMEOUT * 60 * 60,
-        )
-
-    else:
-        # Retrieve all budget lines (from all secondary cost centers)
-        secondary_cost_centers = list_secondary_cost_centres_from_gordian(
-            force_refresh=force_refresh
-        )
-        budget_lines = []
-        for scc in secondary_cost_centers:
-            response = _get(
-                f"{settings.BUDGET_URL}/api/BudgetLines",
-                params={"id": scc.id},
-            )
-            if response.text.strip() == "null":  # No budget lines for this scc
-                continue
-            budget_lines += BL_LIST.validate_json(response.text)
-
-        cache.set(
-            BUDGET_LINE_SEARCH_KEYS,
-            [_budget_line_key(bl) for bl in budget_lines],
-            timeout=settings.GORDIAN_COST_CENTER_CACHE_TIMEOUT * 60 * 60,
-        )
-        cache.set_many(
-            {_budget_line_key(bl): bl.model_dump() for bl in budget_lines},
-            timeout=settings.GORDIAN_COST_CENTER_CACHE_TIMEOUT * 60 * 60,
-        )
-
-    return budget_lines
+    return [bl for bl in budget_lines if bl.scc_id == scc_id]
 
 
 def retrieve_account_from_gordian(part: ClaimPart) -> list[int]:
@@ -307,30 +193,43 @@ def retrieve_account_from_gordian(part: ClaimPart) -> list[int]:
 
 def _get(endpoint: str, **kwargs) -> Response:
     bind_contextvars(gordian_request_url=endpoint)
-    response = requests.get(endpoint, **kwargs)
+    response = requests.get(endpoint, timeout=30, **kwargs)
     bind_contextvars(gordian_response_status_code=response.status_code)
+    response.raise_for_status()
     return response
 
 
-def _match_regex(input_str: str, patterns: list[str]) -> str:
-    # Tries to match a given string against a list of regex patterns
-    # and returns the one that matches, otherwise raises ValueError
-    for pattern in patterns:
-        if re.match(pattern, input_str):
-            return pattern
-    raise ValueError(f"{input_str} does not match any of the patterns in {patterns}")
+def _fetch_budget() -> Budget:
+    # GOrdian has no endpoint for the whole budget, so this takes a request per cost
+    # centre and secondary cost centre
+    cost_centres = _fetch(CC_LIST, "CostCentres")
+    if not cost_centres:
+        # GOrdian is empty while a new budget is uploaded, don't cache that
+        raise ValueError("GOrdian returned no cost centres")
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        secondary = _fetch_each(pool, SCC_LIST, "SecondaryCostCentres", cost_centres)
+        budget_lines = _fetch_each(pool, BL_LIST, "BudgetLines", secondary)
+    return Budget(cost_centres, secondary, budget_lines)
 
 
-def _cost_center_key(cost_center: GCostCenter) -> str:
-    # Formatted cache key for cost centers
-    return f"gordian:cost_center:{cost_center.id}"
+def _fetch[T](
+    adapter: TypeAdapter[list[T]], endpoint: str, parent_id: int | None = None
+) -> list[T]:
+    params = None if parent_id is None else {"id": parent_id}
+    response = _get(f"{settings.BUDGET_URL}/api/{endpoint}", params=params)
+    # GOrdian answers null when there are none
+    if response.text.strip() == "null":
+        return []
+    return adapter.validate_json(response.text)
 
 
-def _snd_cost_center_key(snd_cost_center: GSecondaryCostCenter) -> str:
-    # Formatted cache key for secondary cost centers
-    return f"gordian:secondary_cost_center:{snd_cost_center.id}"
-
-
-def _budget_line_key(budget_line: GBudgetLine) -> str:
-    # Formatted cache key for budget lines
-    return f"gordian:budget_line:{budget_line.id}"
+def _fetch_each[T](
+    pool: ThreadPoolExecutor,
+    adapter: TypeAdapter[list[T]],
+    endpoint: str,
+    parents: list[GCostCenter] | list[GSecondaryCostCenter],
+) -> list[T]:
+    # One request per parent, in parallel
+    children = pool.map(lambda parent: _fetch(adapter, endpoint, parent.id), parents)
+    return list(chain.from_iterable(children))

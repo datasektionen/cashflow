@@ -1,10 +1,13 @@
+import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import Client
 from django.urls import reverse
-from pytest import fixture
+from pytest import fixture, mark, raises
 
+from cashflow import gordian
 from cashflow.dauth import Hive, Permission
 from cashflow.utils import may_authenticate_fortnox
 from core.models import Claim
@@ -242,3 +245,88 @@ class TestGordianParsing:
             }
         )
         assert cc.type == "committee"
+
+    @mark.parametrize(
+        ("account", "expected"),
+        [
+            ("4209", [4209]),
+            ("3041, 3042", [3041, 3042]),
+            ("3021-3023", [3021, 3022, 3023]),
+            ("", []),
+            ("2891*", []),
+        ],
+    )
+    def test_account_formats(self, account, expected):
+        assert gordian.validate_account(account) == expected
+
+    def test_names_are_trimmed(self):
+        scc = gordian.GSecondaryCostCenter(
+            SecondaryCostCentreID=1, CostCentreID=1, SecondaryCostCentreName="INDA "
+        )
+        assert scc.name == "INDA"
+
+
+class TestGordianBudget:
+    @fixture(autouse=True)
+    def empty_cache(self):
+        cache.delete(gordian.BUDGET_CACHE_KEY)
+
+    @fixture
+    def api(self, mocker):
+        responses = {
+            "CostCentres": [
+                {"CostCentreID": 1, "CostCentreName": "Ada", "CostCentreType": "other"}
+            ],
+            "SecondaryCostCentres?id=1": [
+                {
+                    "SecondaryCostCentreID": 10,
+                    "CostCentreID": 1,
+                    "SecondaryCostCentreName": "Mat",
+                },
+                {
+                    "SecondaryCostCentreID": 11,
+                    "CostCentreID": 1,
+                    "SecondaryCostCentreName": "Tom",
+                },
+            ],
+            "BudgetLines?id=10": [
+                {
+                    "BudgetLineID": 100,
+                    "SecondaryCostCentreID": 10,
+                    "BudgetLineName": "Fika",
+                    "BudgetLineAccount": "4209",
+                    "BudgetLineIncome": 0,
+                    "BudgetLineExpense": -500,
+                    "BudgetLineComment": "",
+                }
+            ],
+            # GOrdian answers null when there are none
+            "BudgetLines?id=11": None,
+        }
+
+        def get(url, params=None, timeout=None):
+            key = url.rsplit("/", 1)[1] + (f"?id={params['id']}" if params else "")
+            return mocker.Mock(status_code=200, text=json.dumps(responses[key]))
+
+        return mocker.patch("cashflow.gordian.requests.get", side_effect=get)
+
+    def test_fetches_the_whole_budget(self, api):
+        [fika] = gordian.list_budget_lines_from_gordian(10)
+        assert fika.name == "Fika"
+        assert gordian.list_budget_lines_from_gordian(11) == []
+        assert len(gordian.list_secondary_cost_centres_from_gordian(1)) == 2
+
+    def test_cached_budget_is_used_without_fetching(self, api):
+        gordian.get_budget()
+        api.reset_mock()
+
+        assert gordian.list_cost_centres_from_gordian()[0].name == "Ada"
+        api.assert_not_called()
+
+    def test_empty_budget_is_not_cached(self, api):
+        api.side_effect = None
+        api.return_value.text = "[]"
+
+        with raises(ValueError):
+            gordian.get_budget()
+        assert cache.get(gordian.BUDGET_CACHE_KEY) is None
