@@ -236,6 +236,7 @@ configs:
             domain: example.com
             members:
               - turetek
+              - jobjav
             permissions: 
               - id: accounting
                 scope: "*"
